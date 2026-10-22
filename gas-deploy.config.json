@@ -1,0 +1,5 @@
+{
+  "ignorePaths": ["lib\\Snippets"],
+  "ignoreFiles": ["ExportProReceiver.gs"],
+  "_nota": "lib/Snippets e referencia dev (nao vai ao GAS). ExportProReceiver fora do push desde 28/09/2026 (v3.0 exige token)."
+}
