@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Roboto, Arial, sans-serif; font-size: 12px; color: #202124; margin: 0; padding: 12px; background: #fafbfc; }
+    h3 { font-size: 13px; margin: 0 0 4px; }
+    .sub { color: #5f6368; font-size: 11px; margin-bottom: 10px; }
+    .box { background: #fff; border: 1px solid #e1e4e8; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+    label.lbl { display: block; font-weight: 600; margin: 6px 0 3px; }
+    input[type=text], input[type=number] { width: 100%; padding: 6px 8px; border: 1px solid #dadce0; border-radius: 6px; font-size: 12px; }
+    .row2 { display: flex; gap: 8px; } .row2 > div { flex: 1; }
+    .cols { max-height: 150px; overflow-y: auto; border: 1px solid #eee; border-radius: 6px; padding: 4px 6px; }
+    .cols label { display: flex; align-items: center; gap: 6px; padding: 2px 0; cursor: pointer; }
+    .order { color: #1a73e8; font-weight: 700; min-width: 14px; }
+    .groups { max-height: 280px; overflow-y: auto; }
+    .g { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; margin-bottom: 3px; }
+    .g .pick { position: relative; width: 30px; height: 24px; flex: none; }
+    .g input[type=color] { width: 30px; height: 24px; border: 2px solid rgba(0,0,0,.35); border-radius: 5px; padding: 0; background: none; cursor: pointer; }
+    .g .pick::after { content: '✎'; position: absolute; right: -4px; bottom: -5px; font-size: 10px; background: #fff; border-radius: 50%; width: 13px; height: 13px; line-height: 13px; text-align: center; pointer-events: none; box-shadow: 0 0 0 1px #ccc; }
+    .g:hover { outline: 1px solid rgba(0,0,0,.25); }
+    .head { display: flex; align-items: center; justify-content: space-between; }
+    .head button { padding: 4px 8px; font-size: 11px; }
+    .hint { color: #5f6368; font-size: 10.5px; margin: 0 0 6px; }
+    .g .k { flex: 1; overflow-wrap: anywhere; }
+    .g .n { color: #5f6368; font-size: 11px; }
+    .new { font-size: 10px; color: #1a73e8; font-weight: 600; }
+    .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    button { border: none; border-radius: 6px; padding: 8px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .primary { background: #1a73e8; color: #fff; flex: 1; }
+    .secondary { background: #eef1f4; color: #202124; }
+    .danger { background: #fce8e6; color: #c5221f; }
+    button:disabled { opacity: .5; cursor: default; }
+    #status { margin-top: 8px; font-size: 11px; min-height: 16px; }
+    .ok { color: #188038; } .err { color: #c5221f; }
+    .chk { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h3>🎨 Cores das linhas</h3>
+  <div class="sub" id="sheetName">Carregando...</div>
+
+  <div class="box">
+    <div class="row2">
+      <div><label class="lbl" for="startRow">Linha inicial</label><input type="number" id="startRow" min="1"></div>
+      <div><label class="lbl" for="colRange">Colunas pintadas</label><input type="text" id="colRange" placeholder="A:O"></div>
+    </div>
+    <label class="lbl">Colorir por (até 3 — a combinação define a cor)</label>
+    <div class="cols" id="cols"></div>
+    <div class="chk"><input type="checkbox" id="auto"><label for="auto">Valor novo ganha cor sozinho</label></div>
+  </div>
+
+  <div class="box">
+    <div class="head">
+      <label class="lbl">Grupos <span class="n" id="groupCount"></span></label>
+      <button class="secondary" id="btnShuffle" title="Cores novas para todos os grupos (vale ao salvar)">🎲 Sortear cores</button>
+    </div>
+    <div class="hint">Clique no quadrado ✎ de um grupo para escolher a cor à mão. Vale ao salvar.</div>
+    <div class="groups" id="groups"><div class="sub">Escolha a coluna de grupo.</div></div>
+  </div>
+
+  <div class="btns">
+    <button class="primary" id="btnSave">💾 Salvar e aplicar</button>
+    <button class="secondary" id="btnRefresh" title="Reler os valores da aba">🔄</button>
+    <button class="danger" id="btnRemove" title="Tirar as cores desta aba">Remover</button>
+  </div>
+  <div id="status"></div>
+
+<script>
+  var state = { groupCols: [], colors: {} };
+  var previewTimer = null;
+
+  function $(id) { return document.getElementById(id); }
+  function status(msg, cls) { $('status').textContent = msg || ''; $('status').className = cls || ''; }
+  function busy(b) { ['btnSave', 'btnRefresh', 'btnRemove', 'btnShuffle'].forEach(function(id) { $(id).disabled = b; }); }
+
+  function form() {
+    return { startRow: $('startRow').value, colRange: $('colRange').value, groupCols: state.groupCols.slice(),
+      auto: $('auto').checked, colors: state.colors };
+  }
+
+  function renderCols(headers) {
+    var box = $('cols'); box.innerHTML = '';
+    headers.forEach(function(h) {
+      var lab = document.createElement('label');
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = h.letter;
+      cb.checked = state.groupCols.indexOf(h.letter) >= 0;
+      var ord = document.createElement('span'); ord.className = 'order';
+      var txt = document.createElement('span'); txt.textContent = h.label;
+      cb.addEventListener('change', function() {
+        var i = state.groupCols.indexOf(h.letter);
+        if (cb.checked && i < 0) {
+          if (state.groupCols.length >= 3) { cb.checked = false; status('No máximo 3 colunas.', 'err'); return; }
+          state.groupCols.push(h.letter);
+        } else if (!cb.checked && i >= 0) {
+          state.groupCols.splice(i, 1);
+        }
+        state.colors = {}; // outra combinacao de colunas = outros grupos
+        markOrder(); schedulePreview();
+      });
+      lab.appendChild(cb); lab.appendChild(ord); lab.appendChild(txt);
+      box.appendChild(lab);
+    });
+    markOrder();
+  }
+
+  function markOrder() {
+    Array.prototype.forEach.call($('cols').querySelectorAll('label'), function(lab) {
+      var L = lab.querySelector('input').value;
+      var i = state.groupCols.indexOf(L);
+      lab.querySelector('.order').textContent = i >= 0 ? String(i + 1) : '';
+    });
+  }
+
+  function renderGroups(groups) {
+    var box = $('groups'); box.innerHTML = '';
+    $('groupCount').textContent = groups.length ? '(' + groups.length + ')' : '';
+    if (!groups.length) {
+      var d = document.createElement('div'); d.className = 'sub';
+      d.textContent = state.groupCols.length ? 'Nenhum valor nessas colunas a partir da linha inicial.' : 'Escolha a coluna de grupo.';
+      box.appendChild(d); return;
+    }
+    groups.forEach(function(g) {
+      var row = document.createElement('div'); row.className = 'g'; row.style.background = g.color;
+      var wrap = document.createElement('span'); wrap.className = 'pick';
+      var pick = document.createElement('input'); pick.type = 'color'; pick.value = g.color;
+      pick.title = 'Escolher a cor de ' + g.key;
+      pick.addEventListener('input', function() { state.colors[g.key] = pick.value; row.style.background = pick.value; });
+      wrap.appendChild(pick);
+      var k = document.createElement('span'); k.className = 'k'; k.textContent = g.key;
+      k.style.cursor = 'pointer'; k.title = 'Clique para escolher a cor';
+      k.addEventListener('click', function() { pick.click(); });
+      var n = document.createElement('span'); n.className = 'n'; n.textContent = g.count + ' lin.';
+      row.appendChild(wrap); row.appendChild(k);
+      if (g.isNew) { var nw = document.createElement('span'); nw.className = 'new'; nw.textContent = 'nova'; row.appendChild(nw); }
+      row.appendChild(n);
+      box.appendChild(row);
+    });
+  }
+
+  function schedulePreview() {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(function() {
+      if (!state.groupCols.length) { renderGroups([]); return; }
+      status('Lendo grupos...');
+      google.script.run.withSuccessHandler(function(g) { renderGroups(g); status(''); })
+        .withFailureHandler(function(e) { status(e.message, 'err'); }).cc_preview(form());
+    }, 350);
+  }
+
+  function load() {
+    status('Carregando...'); busy(true);
+    google.script.run.withSuccessHandler(function(d) {
+      busy(false); status(d.fromV1 ? 'Configuração antiga encontrada — revise e salve para usar a versão nova.' : '');
+      $('sheetName').textContent = 'Aba: ' + d.sheetName + (d.saved ? '' : ' (ainda sem cores)');
+      $('startRow').value = d.startRow; $('colRange').value = d.colRange; $('auto').checked = d.auto;
+      state.groupCols = d.groupCols.slice(); state.colors = {};
+      renderCols(d.headers); renderGroups(d.groups);
+    }).withFailureHandler(function(e) { busy(false); status(e.message, 'err'); }).cc_getSidebarData();
+  }
+
+  $('btnSave').addEventListener('click', function() {
+    busy(true); status('Aplicando...');
+    google.script.run.withSuccessHandler(function(r) {
+      busy(false); status(r.message, r.success ? 'ok' : 'err');
+      if (r.success) { state.colors = {}; renderGroups(r.groups); }
+    }).withFailureHandler(function(e) { busy(false); status(e.message, 'err'); }).cc_save(form());
+  });
+  $('btnShuffle').addEventListener('click', function() {
+    if (!state.groupCols.length) { status('Escolha a coluna de grupo.', 'err'); return; }
+    busy(true); status('Sorteando...');
+    google.script.run.withSuccessHandler(function(g) {
+      busy(false);
+      state.colors = {};
+      g.forEach(function(x) { state.colors[x.key] = x.color; }); // todas: o salvar grava o sorteio inteiro
+      renderGroups(g);
+      status('Cores sorteadas — 🎲 de novo para outras, 💾 para aplicar.');
+    }).withFailureHandler(function(e) { busy(false); status(e.message, 'err'); }).cc_shuffle(form());
+  });
+  $('btnRefresh').addEventListener('click', load);
+  $('btnRemove').addEventListener('click', function() {
+    busy(true);
+    google.script.run.withSuccessHandler(function(r) { busy(false); status(r.message, 'ok'); load(); })
+      .withFailureHandler(function(e) { busy(false); status(e.message, 'err'); }).cc_remove();
+  });
+  ['startRow', 'colRange'].forEach(function(id) { $(id).addEventListener('input', schedulePreview); });
+
+  load();
+</script>
+</body>
+</html>

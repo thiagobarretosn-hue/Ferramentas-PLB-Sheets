@@ -11,7 +11,7 @@ function onOpen() {
     .addItem('📋 Gerador de Request', 'openRequestSidebar')
     .addSeparator()
     .addItem('📑 Gerenciador de Abas', 'showSheetManager')
-    .addItem('🎨 Cores das Abas', 'openColorConfig')
+    .addItem('🎨 Cores das linhas', 'openColorConfig')
     .addSeparator()
     .addItem('🔍 Super Busca', 'abrirSuperBuscaSidebar')
     .addSeparator()
