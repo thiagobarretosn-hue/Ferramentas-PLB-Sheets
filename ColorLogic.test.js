@@ -50,11 +50,11 @@ assert.strictEqual(r.colors.KITCHEN, L._CC_PALETTE[1], 'pula a que esta em uso')
 
 // --- formula da regra ---
 assert.strictEqual(L._cc_ruleFormula(['E'], 'KITCHEN', 17),
-  '=TRIM(TO_TEXT($E17))="KITCHEN"+N("CORES-PLB")');
+  '=(TRIM(TO_TEXT($E17))="KITCHEN")+N("CORES-PLB")');
 assert.strictEqual(L._cc_ruleFormula(['E', 'D'], 'KITCHEN · WS', 17),
   '=AND(TRIM(TO_TEXT($E17))="KITCHEN",TRIM(TO_TEXT($D17))="WS")+N("CORES-PLB")');
 assert.strictEqual(L._cc_ruleFormula(['B'], '1/2" PVC', 2),
-  '=TRIM(TO_TEXT($B2))="1/2"" PVC"+N("CORES-PLB")', 'aspas escapadas');
+  '=(TRIM(TO_TEXT($B2))="1/2"" PVC")+N("CORES-PLB")', 'aspas escapadas');
 assert.strictEqual(L._cc_isManagedFormula(L._cc_ruleFormula(['A'], 'X', 2)), true);
 assert.strictEqual(L._cc_isManagedFormula('=$A2="X"'), false, 'regra feita a mao nao e do script');
 

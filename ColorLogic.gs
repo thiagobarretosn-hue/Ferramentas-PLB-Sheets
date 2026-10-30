@@ -106,7 +106,8 @@ function _cc_ruleFormula(colLetters, key, firstRow) {
   var conds = colLetters.map(function(L, i) {
     return 'TRIM(TO_TEXT($' + L + firstRow + '))=' + _cc_quote(values[i]);
   });
-  var test = conds.length === 1 ? conds[0] : 'AND(' + conds.join(',') + ')';
+  // 1 coluna entre parenteses: no Sheets o + vem antes do =, e A="X"+N(..) virava A=("X"+0) -> #VALUE!
+  var test = conds.length === 1 ? '(' + conds[0] + ')' : 'AND(' + conds.join(',') + ')';
   return '=' + test + '+' + _CC_MARK; // N("...") vale 0: so marca a regra como do script
 }
 
