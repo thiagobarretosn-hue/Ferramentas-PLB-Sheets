@@ -1,48 +1,62 @@
 /**
  * SUPER BUSCA - FERRAMENTAS PLB SHEETS
- * Versão: 2.1 - busca com "palavra exata" e -excluir; nome inteiro na lista; busca
- *               conservada após inserir; "Atualizar Lista" ignora o cache
+ * Versão: 2.1 - busca com "palavra exata" e -excluir; busca conservada após inserir;
+ *               trocar coluna recarrega; pedaço do cache 45k (limite é em bytes)
  * Versão: 2.0 - sort, cache, persistência de estado, config dinâmica
  */
 
 const SUPER_BUSCA_CONFIG = {
-  get SOURCE_SHEET() {
-    return AppConfig.get('SUPER_BUSCA_SOURCE_SHEET', '5.COST.LIST');
-  },
-  get DEFAULT_COL_INDEX() {
-    return AppConfig.get('SUPER_BUSCA_DEFAULT_COL', 6);
-  },
+  // Defaults fixos neste projeto (nao ha AppConfig aqui). O usuario escolhe a fonte na
+  // propria sidebar; estes sao so o ponto de partida.
+  SOURCE_SHEET: '5.COST.LIST',
+  DEFAULT_COL_INDEX: 6,
   MENU_TITLE: '🔍 Super Busca',
-  CACHE_TTL: 300,
+  CACHE_TTL: 3600,    // 1h — só backstop; o frescor real vem do lastRow na chave do cache
   USER_STATE_KEY: 'SB_USER_STATE_V1'
 };
 
-// Cache por aba+coluna para evitar re-leitura da planilha a cada reload
-// V2.1: em pedaços — o CacheService aceita 100 KB por chave e a lista de materiais
-// (5000+ itens) passa disso; o put único falhava calado e o cache nunca valia.
+// Presets de fonte (dropdown "Fonte:" na sidebar). Evita manter versoes separadas do tool.
+const SUPER_BUSCA_SOURCES = [
+  { key: 'RAW',      label: 'RAW — 5.COST.LIST (materiais)',      sheet: '5.COST.LIST',         col: 6 }, // MATERIAL NAME
+  { key: 'SUB_BASE', label: 'SUB BASE — DATA BASE (itens)',        sheet: 'DATA BASE SUBMITTAL', col: 6 }  // ITEM
+];
+
+/**
+ * Cache por aba+coluna. IMPORTANTE: o CacheService tem limite de ~100KB POR CHAVE, e a
+ * lista da 5.COST.LIST (milhares de itens) passa disso — por isso a versao antiga falhava
+ * calada e relia a planilha TODA vez (a "lentidao"). Aqui gravamos em PEDACOS de 90KB +
+ * uma chave _meta com a contagem, e remontamos na leitura.
+ */
 const SBCache = {
   _c: CacheService.getScriptCache(),
-  CHUNK: 45000,   // caracteres; folga para acento, que ocupa mais de 1 byte
-  get: (key) => {
+  _CHUNK: 45000,   // caracteres — o limite e 100 KB em BYTES; acento e ½ ocupam 2+ bytes
+  get: function(key) {
     try {
-      const n = Number(SBCache._c.get(key + '_n'));
+      var meta = this._c.get(key + '_meta');
+      if (!meta) return null;
+      var n = parseInt(meta, 10);
       if (!n) return null;
-      const keys  = Array.from({ length: n }, (_, i) => `${key}_${i}`);
-      const parts = SBCache._c.getAll(keys);
-      // pedaço expirado/ausente = cache inválido, relê a planilha
-      if (keys.some(k => parts[k] === undefined)) return null;
-      return JSON.parse(keys.map(k => parts[k]).join(''));
-    } catch(e) { return null; }
+      var keys = [];
+      for (var i = 0; i < n; i++) keys.push(key + '_' + i);
+      var parts = this._c.getAll(keys);
+      var s = '';
+      for (var j = 0; j < n; j++) {
+        var p = parts[key + '_' + j];
+        if (p == null) return null; // pedaco expirou -> cache invalido, relê
+        s += p;
+      }
+      return JSON.parse(s);
+    } catch (e) { return null; }
   },
-  put: (key, value) => {
+  put: function(key, value) {
     try {
-      const json = JSON.stringify(value);
-      const all  = {};
-      let n = 0;
-      for (let i = 0; i < json.length; i += SBCache.CHUNK) all[`${key}_${n++}`] = json.substring(i, i + SBCache.CHUNK);
-      all[key + '_n'] = String(n);
-      SBCache._c.putAll(all, SUPER_BUSCA_CONFIG.CACHE_TTL);
-    } catch(e) {}
+      var s = JSON.stringify(value);
+      var n = Math.ceil(s.length / this._CHUNK) || 1;
+      var obj = {};
+      for (var i = 0; i < n; i++) obj[key + '_' + i] = s.substr(i * this._CHUNK, this._CHUNK);
+      obj[key + '_meta'] = String(n);
+      this._c.putAll(obj, SUPER_BUSCA_CONFIG.CACHE_TTL);
+    } catch (e) {}
   }
 };
 
@@ -55,7 +69,7 @@ const SBCache = {
  * @public
  */
 function abrirSuperBuscaSidebar() {
-  const html = HtmlService.createHtmlOutputFromFile('SuperBuscaSidebar')
+  const html = HtmlService.createHtmlOutputFromFile('SuperBuscaSidebar.html')
     .setTitle('Busca de Materiais')
     .setWidth(350);
   SpreadsheetApp.getUi().showSidebar(html);
@@ -81,7 +95,7 @@ function getSuperBuscaInitData() {
     if (saved) userState = JSON.parse(saved);
   } catch(e) {}
 
-  return { defaultSheet, defaultCol, sheets, userState };
+  return { defaultSheet, defaultCol, sheets, userState, sources: SUPER_BUSCA_SOURCES };
 }
 
 /**
@@ -137,23 +151,23 @@ function getColumnHeaders(sheetName) {
 }
 
 /**
- * Busca valores únicos de uma coluna, ordenados alfabeticamente (numeric-aware)
- * Usa cache de 5 minutos para evitar re-leitura em cada interação
+ * Busca valores únicos de uma coluna, ordenados alfabeticamente (numeric-aware).
+ *
+ * Cache com FRESCOR: a chave inclui getLastRow() — adicionar itens muda o lastRow,
+ * a chave muda, o cache dá miss e relê (acha os novos NA HORA). Ler o lastRow é barato
+ * (metadado), nao le a lista. TTL (SUPER_BUSCA_CONFIG.CACHE_TTL) e so backstop pra
+ * edicoes no MEIO da lista que nao mudam o total de linhas. force=true pula o cache.
  *
  * @public
  * @param {string} [sheetName]
  * @param {number} [colIndex]
- * @param {boolean} [force] - true ignora o cache (botão "Atualizar Lista")
+ * @param {boolean} [force] - true forca releitura (ignora cache)
  * @returns {string[]}
  */
 function getDadosParaBusca(sheetName, colIndex, force) {
   try {
     const targetSheetName = sheetName || SUPER_BUSCA_CONFIG.SOURCE_SHEET;
     const targetCol       = SharedUtils_toPositiveInteger(colIndex, SUPER_BUSCA_CONFIG.DEFAULT_COL_INDEX);
-
-    const cacheKey = `sb_${targetSheetName}_${targetCol}`;
-    const cached   = force ? null : SBCache.get(cacheKey);
-    if (cached) return cached;
 
     const ss    = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName(targetSheetName);
@@ -164,6 +178,13 @@ function getDadosParaBusca(sheetName, colIndex, force) {
 
     const lastRow = sheet.getLastRow();
     if (lastRow < 2) return [];
+
+    // chave inclui lastRow -> novos itens (linhas a mais) invalidam o cache automaticamente
+    const cacheKey = `sb_${targetSheetName}_${targetCol}_${lastRow}`;
+    if (!force) {
+      const cached = SBCache.get(cacheKey);
+      if (cached) return cached;
+    }
 
     const values    = sheet.getRange(2, targetCol, lastRow - 1, 1).getDisplayValues();
     const listaLimpa = [...new Set(values.flat().filter(item => item !== ''))];

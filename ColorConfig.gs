@@ -10,8 +10,10 @@
  * combinacao. Linha nova ja nasce pintada (a regra cobre ate o fim da aba); valor novo
  * ganha cor e regra no gatilho onEdit; "Aplicar" reconstroi so as regras do script.
  *
- * Diferenca do Submittal: aqui nao ha automacao do Submittal — o gatilho onEdit e da
- * propria ferramenta (onEditColorTrigger, mesmo nome da v1: gatilho ja instalado segue valendo).
+ * Gatilho: proprio (onEditColorTrigger, mesmo nome da v1: gatilho ja instalado segue valendo),
+ * MENOS na planilha com a automacao do Submittal ativa — la o gatilho do Submittal chama
+ * onEditColorTrigger (03/11/2026, Submittal no mesmo repositorio). Marcas das regras: CORES-PLB
+ * e CORES-SUBMITTAL (as duas sao do script, ColorLogic).
  *
  * Config por aba em DocumentProperties, chave pelo ID da aba (renomear nao perde):
  *   { startRow, startCol, endCol, groupCols: [n...], colors: {chave: '#hex'}, auto, autoChosen, cleared }
@@ -21,6 +23,7 @@ var _CC_PROP = 'SHEET_COLOR_CONFIGS_V2';
 var _CC_PROP_V1 = 'SHEET_COLOR_CONFIGS';
 var _CC_MAX_GROUP_COLS = 3;
 var _CC_TRIGGER_FN = 'onEditColorTrigger';
+var _CC_OWN_TRIGGER_PROP = 'CC_OWN_TRIGGER';
 
 // ============================================================================
 // CONFIG
@@ -163,13 +166,26 @@ function _cc_syncTrigger(all) {
     return c && (c.auto !== false || !c.autoChosen); // mesma regra do _cc_getConfig
   });
   var ss = SpreadsheetApp.getActive();
+  // Planilha com a automacao do Submittal ativa: o gatilho dela ja pinta (SubmittalTriggers) —
+  // gatilho proprio aqui pintaria duas vezes.
+  var bySubmittal = false;
+  try { bySubmittal = _mod_on('SUBMITTAL') && !!_sub_trg_readState(); } catch (e) { bySubmittal = false; }
+  var want = anyAuto && !bySubmittal;
   var mine = ScriptApp.getUserTriggers(ss).filter(function(t) { return t.getHandlerFunction() === _CC_TRIGGER_FN; });
-  if (anyAuto && !mine.length) {
+  if (want && !mine.length) {
     ScriptApp.newTrigger(_CC_TRIGGER_FN).forSpreadsheet(ss).onEdit().create();
-  } else if (!anyAuto) {
+  } else if (!want) {
     mine.forEach(function(t) { ScriptApp.deleteTrigger(t); });
   }
+  var props = PropertiesService.getDocumentProperties();
+  if (want) props.setProperty(_CC_OWN_TRIGGER_PROP, '1'); else props.deleteProperty(_CC_OWN_TRIGGER_PROP);
   return anyAuto;
+}
+
+/** A planilha tem o gatilho proprio das cores? (o do Submittal entao nao pinta) */
+function _cc_hasOwnTrigger() {
+  try { return PropertiesService.getDocumentProperties().getProperty(_CC_OWN_TRIGGER_PROP) === '1'; }
+  catch (e) { return false; }
 }
 
 // ============================================================================
@@ -290,7 +306,7 @@ function cc_remove() {
  * volta (a contagem nao bate com o numero de grupos). Barato quando nada mudou.
  */
 function onEditColorTrigger(e) {
-  if (!e || !e.range) return;
+  if (!e || !e.range || !_mod_on('CORES')) return;
   try {
     var sheet = e.range.getSheet();
     var all = _cc_readAll();

@@ -57,5 +57,6 @@ assert.strictEqual(L._cc_ruleFormula(['B'], '1/2" PVC', 2),
   '=(TRIM(TO_TEXT($B2))="1/2"" PVC")+N("CORES-PLB")', 'aspas escapadas');
 assert.strictEqual(L._cc_isManagedFormula(L._cc_ruleFormula(['A'], 'X', 2)), true);
 assert.strictEqual(L._cc_isManagedFormula('=$A2="X"'), false, 'regra feita a mao nao e do script');
+assert.strictEqual(L._cc_isManagedFormula('=(TRIM(TO_TEXT($E2))="K")+N("CORES-SUBMITTAL")'), true, 'regra da epoca do Submittal-GAS tambem e do script');
 
 console.log('OK: ColorLogic.test.js — todos os asserts passaram (distancia minima ' + minDist.toFixed(1) + ')');

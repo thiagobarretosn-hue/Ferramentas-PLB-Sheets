@@ -21,6 +21,16 @@
       font-size: 13px; color: var(--text);
     }
 
+    /* ── SELETOR DE FONTE (presets) ── */
+    .source-bar {
+      background: var(--surface); padding: 8px 12px;
+      display: flex; align-items: center; gap: 8px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .source-bar label { font-weight: 500; font-size: 12px; color: var(--text-light); flex-shrink: 0; }
+    .source-bar select { flex: 1; }
+
     /* ── CONFIG ── */
     .config-header {
       background: #e8eaed; padding: 8px 16px;
@@ -164,7 +174,6 @@
       display: flex; align-items: flex-start; gap: 10px;
       color: var(--text);
       outline: none;
-      border-bottom: 1px solid #eef0f2;
     }
     .result-item:hover { background: #f1f3f4; }
     .result-item.selected { background: var(--hover); color: var(--primary); font-weight: 500; }
@@ -183,8 +192,7 @@
       color: white; font-size: 11px; font-weight: bold; display: none;
     }
     .result-item.selected .check-mark { display: block; }
-    /* Nome inteiro: quebra em várias linhas em vez de cortar com "..." */
-    .item-text { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+    .item-text { flex: 1; white-space: normal; overflow-wrap: anywhere; word-break: break-word; line-height: 1.35; }
     .empty-msg {
       padding: 24px 16px; text-align: center;
       color: var(--text-light); font-size: 12px;
@@ -224,9 +232,15 @@
 </head>
 <body>
 
-  <!-- CONFIGURAÇÃO -->
-  <div class="config-header" onclick="toggleConfig()" title="Clique para configurar a fonte de dados">
-    <span>⚙️ Fonte de Dados</span>
+  <!-- SELETOR DE FONTE (presets) -->
+  <div class="source-bar">
+    <label>Fonte:</label>
+    <select id="sourceSelect" onchange="onSourceChange()"></select>
+  </div>
+
+  <!-- CONFIGURAÇÃO (avançado — aba/coluna manual) -->
+  <div class="config-header" onclick="toggleConfig()" title="Ajuste manual de aba/coluna">
+    <span>⚙️ Avançado (aba/coluna)</span>
     <span id="configIcon">▼</span>
   </div>
   <div class="config-panel" id="configPanel">
@@ -238,7 +252,7 @@
       <label>Coluna:</label>
       <select id="colSelect" onchange="onColChange()"></select>
     </div>
-    <button class="btn-reload" onclick="reloadData(true)">↺ Atualizar Lista</button>
+    <button class="btn-reload" onclick="reloadData(true)">↺ Atualizar Lista (forçar)</button>
   </div>
 
   <!-- PAINEL DE SELECIONADOS -->
@@ -279,11 +293,12 @@
   <script>
     let rawData    = [];        // todos os dados da coluna
     let rawLower   = [];        // rawData em minúsculas (calculado 1x, não a cada tecla)
+    let searchTimer = null;
+    const MAX_RENDER = 300;     // teto de linhas no DOM; o contador mostra o total encontrado
     let filtered   = [];        // resultado do filtro atual
     let selectedSet = new Set(); // itens selecionados
     let focusedIdx  = -1;       // índice focado por teclado
-    let searchTimer = null;
-    const MAX_RENDER = 300;     // teto de linhas no DOM; o contador mostra o total encontrado
+    let SOURCES     = [];       // presets de fonte (RAW / SUB BASE)
 
     // =========================================================
     // INICIALIZAÇÃO
@@ -300,9 +315,29 @@
     };
 
     function onInitData(data) {
+      SOURCES = data.sources || [];
+
       // Escolhe aba inicial: userState → defaultSheet
       const targetSheet = (data.userState && data.userState.sheetName) || data.defaultSheet;
       const targetCol   = (data.userState && data.userState.colIndex)  || data.defaultCol;
+
+      // Popula seletor de fonte (presets) + opção "custom" quando o estado nao bate um preset
+      const srcSel = document.getElementById('sourceSelect');
+      srcSel.innerHTML = '';
+      SOURCES.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.key; opt.textContent = s.label;
+        srcSel.appendChild(opt);
+      });
+      const matched = SOURCES.find(s => s.sheet === targetSheet && Number(s.col) === Number(targetCol));
+      if (!matched) {
+        const opt = document.createElement('option');
+        opt.value = '__custom__'; opt.textContent = 'Personalizado (' + targetSheet + ')';
+        srcSel.appendChild(opt);
+        srcSel.value = '__custom__';
+      } else {
+        srcSel.value = matched.key;
+      }
 
       // Popula dropdown de abas
       const sheetSel = document.getElementById('sheetSelect');
@@ -317,6 +352,16 @@
 
       // Carrega colunas da aba selecionada
       loadColumnsForSheet(targetCol, true);
+    }
+
+    // Troca de fonte pelos presets (RAW / SUB BASE)
+    function onSourceChange() {
+      const key = document.getElementById('sourceSelect').value;
+      const src = SOURCES.find(s => s.key === key);
+      if (!src) return; // "custom" — usa o ajuste manual
+      document.getElementById('sheetSelect').value = src.sheet;
+      // persiste só depois que as colunas carregam (antes o select ainda estava em "...")
+      loadColumnsForSheet(Number(src.col), true, true);
     }
 
     function loadColumnsForSheet(targetColIndex, isFirstLoad, persistAfter) {
@@ -350,8 +395,6 @@
     // EVENTOS DE CONFIG
     // =========================================================
     function onSheetChange() {
-      // persiste só depois que as colunas da aba nova carregam (antes o select
-      // ainda estava em "..." e a troca de aba não era salva)
       loadColumnsForSheet(null, true, true);
     }
 
@@ -387,12 +430,12 @@
         .withFailureHandler(err => {
           list.innerHTML = `<div class="empty-msg">Erro: ${err.message}</div>`;
         })
-        .getDadosParaBusca(sheetVal, colVal, !!force);
+        .getDadosParaBusca(sheetVal, colVal, force === true);
     }
 
     function onDataLoaded(data) {
       rawData = data || [];
-      rawLower = rawData.map(s => s.toLowerCase());
+      rawLower = rawData.map(s => String(s).toLowerCase());
       filtered = [];
       renderEmptyState();
       // Reabre com a busca atual se houver
@@ -534,6 +577,7 @@
         const span = document.createElement('span');
         span.className = 'item-text';
         span.textContent = text; // seguro — textContent
+        span.title = text;       // hover mostra o nome completo
 
         div.appendChild(check);
         div.appendChild(span);
@@ -688,8 +732,7 @@
             showToast(`✓ ${result.data.inserted} item(s) inserido(s)`, 'success');
             // Só a seleção é limpa — a busca e a lista ficam, para inserir mais itens
             clearAllSelected();
-            const input = document.getElementById('searchInput');
-            input.focus();
+            document.getElementById('searchInput').focus();
           } else {
             showToast('Erro: ' + (result && result.error ? result.error : 'Falha desconhecida'), 'error');
             updateFooter();

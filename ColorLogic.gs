@@ -113,7 +113,9 @@ function _cc_ruleFormula(colLetters, key, firstRow) {
 
 /** True se a formula e de uma regra criada por este script. */
 function _cc_isManagedFormula(formula) {
-  return String(formula || '').indexOf(_CC_MARK) >= 0;
+  var f = String(formula || '');
+  // CORES-SUBMITTAL: regras criadas quando o Submittal era outro repositorio (ate 03/11/2026)
+  return f.indexOf(_CC_MARK) >= 0 || f.indexOf('N("CORES-SUBMITTAL")') >= 0;
 }
 
 if (typeof module !== 'undefined') {

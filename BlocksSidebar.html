@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Roboto, Arial, sans-serif; font-size: 12px; color: #202124; margin: 0; padding: 12px; background: #fafbfc; }
+    h3 { font-size: 13px; margin: 0 0 4px; }
+    .sub { color: #5f6368; font-size: 11px; margin-bottom: 10px; }
+    .box { background: #fff; border: 1px solid #e1e4e8; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+    .ttl { font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    label.lbl { display: block; font-weight: 600; margin: 6px 0 3px; }
+    input[type=text], select { width: 100%; padding: 6px 8px; border: 1px solid #dadce0; border-radius: 6px; font-size: 12px; background: #fff; }
+    .row { display: flex; gap: 6px; align-items: center; } .row > input { flex: 1; }
+    .seg { display: flex; border: 1px solid #dadce0; border-radius: 6px; overflow: hidden; margin-bottom: 6px; }
+    .seg label { flex: 1; text-align: center; padding: 6px 4px; cursor: pointer; font-weight: 600; color: #5f6368; }
+    .seg input { display: none; }
+    .seg input:checked + span { color: #1a73e8; }
+    .seg label:has(input:checked) { background: #e8f0fe; }
+    .hint { color: #5f6368; font-size: 10.5px; margin-top: 4px; line-height: 1.4; }
+    .model { background: #f1f3f4; border-radius: 6px; padding: 6px 8px; font-size: 11.5px; line-height: 1.45; }
+    .model b { color: #1a73e8; }
+    .types { display: flex; flex-wrap: wrap; gap: 4px; }
+    .chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #dadce0; border-radius: 12px; padding: 2px 8px; cursor: pointer; font-size: 11px; user-select: none; }
+    .chip.on { background: #e8f0fe; border-color: #1a73e8; color: #174ea6; }
+    .chip.nob { border-style: dashed; }
+    .chip.model { opacity: .55; cursor: default; }
+    .chip input { display: none; }
+    .quick { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; }
+    .quick button { padding: 3px 8px; font-size: 11px; }
+    .cols { max-height: 210px; overflow-y: auto; border: 1px solid #eee; border-radius: 6px; padding: 2px 6px; }
+    .cols label { display: flex; align-items: center; gap: 6px; padding: 3px 0; cursor: pointer; }
+    .cols .st { margin-left: auto; font-size: 10px; border-radius: 8px; padding: 1px 6px; white-space: nowrap; }
+    .st.same { background: #f1f3f4; color: #5f6368; } .st.changed { background: #e6f4ea; color: #137333; } .st.varies { background: #fef7e0; color: #b06000; }
+    .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    button { border: none; border-radius: 6px; padding: 8px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .primary { background: #1a73e8; color: #fff; flex: 1; }
+    .secondary { background: #eef1f4; color: #202124; }
+    button:disabled { opacity: .5; cursor: default; }
+    pre { white-space: pre-wrap; font-family: inherit; font-size: 11.5px; margin: 0; line-height: 1.45; }
+    #status { margin-top: 8px; font-size: 11px; min-height: 16px; }
+    .ok { color: #188038; } .err { color: #c5221f; }
+    .hide { display: none; }
+    .upick { max-height: 230px; overflow-y: auto; border: 1px solid #eee; border-radius: 6px; padding: 4px 6px; background: #fff; }
+    .ufl { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; padding: 3px 0; border-bottom: 1px dashed #f1f3f4; }
+    .ufl .flr { font-size: 10px; font-weight: 700; color: #5f6368; cursor: pointer; width: 100%; }
+    .ufl .flr:hover { color: #1a73e8; }
+    .chip.u { padding: 1px 6px; font-size: 10.5px; border-radius: 10px; }
+    .quick select { width: auto; padding: 3px 4px; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <h3>🧱 Blocos por tipo</h3>
+  <div class="sub" id="sheetName">Carregando...</div>
+
+  <div class="seg" style="margin-bottom:10px">
+    <label><input type="radio" name="pane" value="type" checked><span>🧱 Por tipo</span></label>
+    <label><input type="radio" name="pane" value="unit"><span>🏠 Por unidade</span></label>
+  </div>
+
+  <!-- ===================== POR UNIDADE ===================== -->
+  <div id="paneUnit" class="hide">
+    <div class="box">
+      <div class="ttl">1 · Lista de unidades (analítica)</div>
+      <label class="lbl" for="unitSrc" style="margin-top:0">Aba de tipos (origem dos blocos)</label>
+      <select id="unitSrc" style="margin-bottom:6px"></select>
+      <div class="row">
+        <input type="text" id="unitsRange" placeholder="A1:D131">
+        <button class="secondary" id="btnUnitSel" title="Usar o intervalo selecionado na aba">📌</button>
+      </div>
+      <div id="unitColsBox" class="hide">
+        <label class="lbl" for="uIdCol">Coluna do UNIT ID</label>
+        <select id="uIdCol"></select>
+        <label class="lbl" for="uTypeCol">Coluna do tipo</label>
+        <select id="uTypeCol"></select>
+      </div>
+      <div class="hint" id="unitInfo">Uma linha por unidade, linha 1 = cabeçalho (ex.: A1:D131 com UNIT ID e UNIT TYPE (NS)).</div>
+    </div>
+
+    <div class="box">
+      <div class="ttl">2 · Aba destino</div>
+      <input type="text" id="unitDest" placeholder="FIXTURES/ UNIT">
+      <div class="hint">Criada se não existir, com o cabeçalho da aba de tipos. Cada unidade recebe o bloco do seu tipo; a coluna da quantidade por tipo (A) vira o <b>UNIT ID</b>.</div>
+    </div>
+
+    <div class="box">
+      <div class="ttl">3 · Só estas unidades <span class="sub" style="margin:0" id="unitOnlyCount"></span></div>
+      <input type="hidden" id="unitOnly">
+      <div id="unitOnlyPick"><span class="sub">Leia a lista de unidades primeiro.</span></div>
+      <div class="hint">Nenhuma marcada = todas. Dica: rode primeiro com uma unidade, confira, depois com todas.</div>
+    </div>
+
+    <div class="box">
+      <div class="hint" style="margin:0;line-height:1.5">
+        <b>🔄 Sincronizar</b> pode rodar sempre que mudar a aba de tipos:<br>
+        · unidade nova na lista → ganha o bloco do tipo;<br>
+        · linha nova no tipo → entra nas unidades daquele tipo;<br>
+        · valor mudado no tipo → vai para as unidades, <b>menos</b> onde você mexeu na própria unidade (esse fica).<br>
+        Nada é apagado: o que sobrar só é avisado.
+      </div>
+    </div>
+
+    <div class="btns">
+      <button class="secondary" id="btnUnitPreview">🔎 Ver plano</button>
+      <button class="primary" id="btnUnitApply" disabled>▶️ Sincronizar</button>
+      <button class="secondary" id="btnUnitCheck" title="Conferir a aba por unidade sem mudar nada">✔️</button>
+    </div>
+
+    <div class="box" style="margin-top:10px">
+      <div class="ttl">➕ Linha em unidades específicas <button class="secondary" id="btnRowRead" style="padding:4px 8px;font-size:11px">📌 Ler seleção</button></div>
+      <div class="model" id="rowModel">Selecione a linha (ou linhas seguidas) na aba de tipos ou numa unidade da aba por unidade e clique em 📌 Ler seleção.</div>
+      <div class="lbl">Em quais unidades <span class="sub" style="margin:0;font-weight:400" id="rowTargetsCount"></span></div>
+      <input type="hidden" id="rowTargets">
+      <div id="rowTargetsPick"><span class="sub">Leia a lista de unidades primeiro.</span></div>
+      <div class="lbl">Se a unidade já tem a linha (mesmo ITEM · ROOM · LOCATION)</div>
+      <div class="seg" style="margin-bottom:4px">
+        <label><input type="radio" name="rowExisting" value="sum" checked><span>🔢 Somar QTD</span></label>
+        <label><input type="radio" name="rowExisting" value="dup"><span>📄 Outra linha</span></label>
+        <label><input type="radio" name="rowExisting" value="skip"><span>⏭ Pular</span></label>
+      </div>
+      <div id="rowAddBox" class="row"><span style="white-space:nowrap">Somar</span><input type="text" id="rowAdd" placeholder="ex.: 1"><span id="rowAddCol" class="sub" style="margin:0;white-space:nowrap"></span></div>
+      <div class="hint">Unidade sem a linha: ela entra na mesma posição do bloco de origem; TYPE e UNIT ID ficam os da unidade.</div>
+      <div class="btns" style="margin-top:8px">
+        <button class="secondary" id="btnRowPreview">🔎 Ver plano</button>
+        <button class="primary" id="btnRowApply" disabled>▶️ Inserir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== POR TIPO ===================== -->
+  <div id="paneType">
+  <!-- 1. LISTA DE UNIDADES -->
+  <div class="box">
+    <div class="ttl">1 · Lista de unidades</div>
+    <div class="seg">
+      <label><input type="radio" name="kind" value="syn" checked><span>Sintética</span></label>
+      <label><input type="radio" name="kind" value="ana"><span>Analítica</span></label>
+    </div>
+    <div class="row">
+      <input type="text" id="typesRange" placeholder="F1:G18">
+      <button class="secondary" id="btnUseSel" title="Usar o intervalo selecionado na aba">📌</button>
+    </div>
+    <div id="unitColBox" class="hide">
+      <label class="lbl" for="typesCol">Coluna dos tipos</label>
+      <select id="typesCol"></select>
+    </div>
+    <div class="hint" id="kindHint"></div>
+  </div>
+
+  <!-- 2. MODELO -->
+  <div class="box">
+    <div class="ttl">2 · Linhas do modelo <button class="secondary" id="btnRead" style="padding:4px 8px;font-size:11px">📌 Ler seleção</button></div>
+    <div class="model" id="model">Selecione na aba as linhas do bloco modelo (ex.: 162:164 do A1) e clique em 📌 Ler seleção.</div>
+  </div>
+
+  <!-- 3. ACAO -->
+  <div class="box">
+    <div class="ttl">3 · O que fazer</div>
+    <div class="seg">
+      <label><input type="radio" name="mode" value="insert" checked><span>➕ Inserir</span></label>
+      <label><input type="radio" name="mode" value="update"><span>🔄 Atualizar</span></label>
+      <label><input type="radio" name="mode" value="adjust"><span>🎯 Ajustar</span></label>
+    </div>
+    <div id="modeInsert" class="hint">As linhas do modelo entram nos blocos que ainda não as têm, na mesma posição. Tipo sem bloco ganha o bloco modelo inteiro.</div>
+    <div id="modeUpdate" class="hide">
+      <div class="hint" style="margin:0 0 6px">A mesma linha nos outros blocos (mesmo ITEM · ROOM · LOCATION) recebe as colunas marcadas do modelo.
+        <span class="st changed">mudou</span> = diferente em todos (levar) · <span class="st varies">varia</span> = ajuste por tipo (não levar).</div>
+      <div class="quick"><button class="secondary" data-cols="changed">Só as que mudaram</button><button class="secondary" data-cols="all">Todas</button><button class="secondary" data-cols="none">Nenhuma</button></div>
+      <div class="cols" id="cols"></div>
+    </div>
+    <div id="modeAdjust" class="hide">
+      <div class="hint" style="margin:0 0 6px">Um valor numa coluna, só nas linhas do modelo e só nos tipos marcados — ex.: QTD 2 nos tipos B.</div>
+      <label class="lbl" for="adjCol">Coluna</label>
+      <select id="adjCol"></select>
+      <label class="lbl" for="adjValue">Valor</label>
+      <input type="text" id="adjValue" placeholder="ex.: 2  (vazio limpa a célula)">
+    </div>
+  </div>
+
+  <!-- 4. TIPOS -->
+  <div class="box">
+    <div class="ttl">4 · Tipos <span class="sub" style="margin:0" id="typeCount"></span></div>
+    <div class="quick" id="quick"></div>
+    <div class="types" id="types"><span class="sub">Leia a seleção primeiro.</span></div>
+    <div class="hint">Borda tracejada = tipo ainda sem bloco.</div>
+  </div>
+
+  <div class="btns">
+    <button class="secondary" id="btnPreview">🔎 Ver plano</button>
+    <button class="primary" id="btnApply" disabled>▶️ Aplicar</button>
+    <button class="secondary" id="btnCheck" title="Conferir os blocos sem mudar nada">✔️</button>
+  </div>
+  </div>
+  <div id="status"></div>
+  <div class="box hide" id="outBox" style="margin-top:8px"><pre id="out"></pre></div>
+
+<script>
+  var S = { sel: null, types: [], checked: {}, cols: [], colOn: {} };
+
+  function $(id) { return document.getElementById(id); }
+  function status(msg, cls) { $('status').textContent = msg || ''; $('status').className = cls || ''; }
+  function busy(b) {
+    ['btnPreview', 'btnCheck', 'btnRead', 'btnUseSel', 'btnUnitPreview', 'btnUnitCheck', 'btnUnitSel', 'btnRowRead', 'btnRowPreview'].forEach(function(id) { $(id).disabled = b; });
+    if (b) { $('btnApply').disabled = true; $('btnUnitApply').disabled = true; }
+  }
+  function radio(name) { return document.querySelector('input[name=' + name + ']:checked').value; }
+  function show(text) { $('outBox').className = text ? 'box' : 'box hide'; $('out').textContent = text || ''; }
+  function dirty() { $('btnApply').disabled = true; }
+  function fail(e) { busy(false); status(e.message, 'err'); }
+
+  function form() {
+    return {
+      kind: radio('kind'), typesRange: $('typesRange').value.trim(),
+      typesCol: $('unitColBox').className === 'hide' ? '' : $('typesCol').value,
+      selRows: S.sel ? { r0: S.sel.r0, r1: S.sel.r1 } : null,
+      mode: radio('mode'),
+      types: S.types.filter(function(t) { return S.checked[t.type]; }).map(function(t) { return t.type; }),
+      cols: Object.keys(S.colOn).filter(function(c) { return S.colOn[c]; }).map(Number),
+      adjCol: $('adjCol').value, adjValue: $('adjValue').value
+    };
+  }
+
+  function syncKind() {
+    var syn = radio('kind') === 'syn';
+    $('typesRange').placeholder = syn ? 'F1:G18' : 'A1:D131';
+    $('kindHint').textContent = syn
+      ? 'Tabela dinâmica: tipo e quantidade lado a lado (ex.: F1:G18). Cabeçalho e Grand Total são ignorados.'
+      : 'Uma linha por unidade (ex.: A1:D131, linha 1 = cabeçalho). A quantidade de cada tipo é contada.';
+    if (syn) $('unitColBox').className = 'hide';
+    dirty();
+  }
+  function syncMode() {
+    var m = radio('mode');
+    $('modeInsert').className = m === 'insert' ? 'hint' : 'hide';
+    $('modeUpdate').className = m === 'update' ? '' : 'hide';
+    $('modeAdjust').className = m === 'adjust' ? '' : 'hide';
+    renderTypes(); dirty();
+  }
+
+  function renderModel() {
+    var s = S.sel;
+    $('model').innerHTML = '';
+    if (!s) { $('model').textContent = 'Nenhuma seleção lida.'; return; }
+    var b = document.createElement('div');
+    b.innerHTML = 'Tipo <b></b> — linhas <b></b> (bloco <span></span>)';
+    b.querySelectorAll('b')[0].textContent = s.type;
+    b.querySelectorAll('b')[1].textContent = s.r0 === s.r1 ? s.r0 : s.r0 + '–' + s.r1;
+    b.querySelector('span').textContent = s.first + '–' + s.last;
+    $('model').appendChild(b);
+    s.items.forEach(function(it) { var d = document.createElement('div'); d.textContent = '· ' + it; d.style.color = '#5f6368'; $('model').appendChild(d); });
+    if (s.r1 - s.r0 + 1 > s.items.length) { var more = document.createElement('div'); more.textContent = '…'; $('model').appendChild(more); }
+  }
+
+  function renderTypes() {
+    var box = $('types'); box.innerHTML = '';
+    var adjust = radio('mode') === 'adjust';
+    S.types.forEach(function(t) {
+      var lab = document.createElement('label');
+      var locked = t.isModel && !adjust;
+      lab.className = 'chip' + (S.checked[t.type] && !locked ? ' on' : '') + (t.hasBlock ? '' : ' nob') + (locked ? ' model' : '');
+      lab.title = (t.isModel ? 'Bloco modelo' : t.hasBlock ? 'Tem bloco' : 'Sem bloco') + (t.count != null ? ' · ' + t.count + ' unidade(s)' : '');
+      lab.textContent = t.type + (t.isModel ? ' ★' : '');
+      if (!locked) lab.addEventListener('click', function() { S.checked[t.type] = !S.checked[t.type]; renderTypes(); dirty(); });
+      box.appendChild(lab);
+    });
+    var n = S.types.filter(function(t) { return S.checked[t.type] && (!t.isModel || adjust); }).length;
+    $('typeCount').textContent = S.types.length ? n + ' de ' + S.types.length : '';
+    // atalhos: todos, nenhum e um por letra inicial (A, B, W...)
+    var q = $('quick'); q.innerHTML = '';
+    var mk = function(label, fn) { var bt = document.createElement('button'); bt.className = 'secondary'; bt.textContent = label; bt.addEventListener('click', function() { fn(); renderTypes(); dirty(); }); q.appendChild(bt); };
+    if (!S.types.length) return;
+    mk('Todos', function() { S.types.forEach(function(t) { S.checked[t.type] = true; }); });
+    mk('Nenhum', function() { S.checked = {}; });
+    var letters = [];
+    S.types.forEach(function(t) { var L = t.type.charAt(0).toUpperCase(); if (letters.indexOf(L) < 0) letters.push(L); });
+    letters.forEach(function(L) {
+      mk('Só ' + L, function() { S.checked = {}; S.types.forEach(function(t) { if (t.type.charAt(0).toUpperCase() === L) S.checked[t.type] = true; }); });
+    });
+  }
+
+  var STATE_TXT = { same: 'igual', changed: 'mudou', varies: 'varia' };
+  function renderCols() {
+    var box = $('cols'); box.innerHTML = '';
+    var sel = $('adjCol'); sel.innerHTML = '';
+    S.cols.forEach(function(c) {
+      var lab = document.createElement('label');
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!S.colOn[c.col];
+      cb.addEventListener('change', function() { S.colOn[c.col] = cb.checked; dirty(); });
+      var txt = document.createElement('span'); txt.textContent = c.letter + ' · ' + (c.header || '—');
+      var st = document.createElement('span'); st.className = 'st ' + c.state;
+      st.textContent = STATE_TXT[c.state] + (c.state === 'varies' ? ' ' + c.diff + '/' + c.total : '');
+      st.title = c.state === 'varies' ? 'Diferente em ' + c.diff + ' de ' + c.total + ' linhas dos outros tipos — provavelmente ajuste por tipo' :
+        c.state === 'changed' ? 'Diferente em todos os outros tipos — o modelo mudou' : 'Igual em todos';
+      lab.appendChild(cb); lab.appendChild(txt); lab.appendChild(st); box.appendChild(lab);
+      var o = document.createElement('option'); o.value = c.col; o.textContent = c.letter + ' · ' + (c.header || '—') + (c.sample !== '' ? '  (modelo: ' + c.sample + ')' : '');
+      sel.appendChild(o);
+    });
+    var qtd = S.cols.filter(function(c) { return /^(QTD|QTY|QTT)$/i.test(c.header); })[0];
+    if (qtd) sel.value = qtd.col;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-cols]'), function(bt) {
+    bt.addEventListener('click', function() {
+      var how = bt.getAttribute('data-cols');
+      S.colOn = {};
+      S.cols.forEach(function(c) { S.colOn[c.col] = how === 'all' || (how === 'changed' && c.state === 'changed'); });
+      renderCols(); dirty();
+    });
+  });
+
+  function read(keepSel) {
+    var f = form();
+    if (!keepSel) f.selRows = null; // le a selecao atual da aba
+    busy(true); status('Lendo a seleção...'); show('');
+    google.script.run.withSuccessHandler(function(d) {
+      busy(false); status('');
+      S.sel = d.sel;
+      var old = S.checked, had = S.types.length;
+      S.types = d.types; S.checked = {};
+      d.types.forEach(function(t) { S.checked[t.type] = had ? !!old[t.type] : !t.isModel; });
+      S.cols = d.cols; S.colOn = {};
+      d.cols.forEach(function(c) { S.colOn[c.col] = c.state === 'changed'; });
+      if (d.unitColumns && d.unitColumns.length) {
+        $('unitColBox').className = '';
+        $('typesCol').innerHTML = '';
+        d.unitColumns.forEach(function(c) { var o = document.createElement('option'); o.value = c.idx; o.textContent = c.header; $('typesCol').appendChild(o); });
+        $('typesCol').value = d.typesCol;
+      } else {
+        $('unitColBox').className = 'hide';
+      }
+      renderModel(); renderTypes(); renderCols(); dirty();
+    }).withFailureHandler(fail).blk_describe(f);
+  }
+
+  $('btnRead').addEventListener('click', function() { read(false); });
+  $('btnUseSel').addEventListener('click', function() {
+    google.script.run.withSuccessHandler(function(a1) { $('typesRange').value = a1; $('unitColBox').className = 'hide'; dirty(); if (S.sel) read(true); })
+      .withFailureHandler(fail).blk_selectionA1();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=kind]'), function(r) { r.addEventListener('change', function() { syncKind(); if (S.sel) read(true); }); });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=mode]'), function(r) { r.addEventListener('change', syncMode); });
+  $('typesRange').addEventListener('change', function() { $('unitColBox').className = 'hide'; if (S.sel) read(true); });
+  $('typesCol').addEventListener('change', function() { if (S.sel) read(true); });
+  ['adjCol', 'adjValue'].forEach(function(id) { $(id).addEventListener('input', dirty); });
+
+  $('btnPreview').addEventListener('click', function() {
+    if (!S.sel) { status('Leia a seleção primeiro (📌 Ler seleção).', 'err'); return; }
+    busy(true); status('Montando o plano...'); show('');
+    google.script.run.withSuccessHandler(function(r) {
+      busy(false); show(r.text); $('btnApply').disabled = !r.canApply;
+      status(r.canApply ? 'Confira o plano e clique em ▶️ Aplicar.' : '', r.canApply ? 'ok' : '');
+    }).withFailureHandler(fail).blk_preview(form());
+  });
+  $('btnApply').addEventListener('click', function() {
+    busy(true); status('Aplicando...');
+    google.script.run.withSuccessHandler(function(r) {
+      busy(false); show(r.text); status(r.done ? 'Pronto.' : '', r.done ? 'ok' : '');
+      if (r.done) read(true);
+    }).withFailureHandler(fail).blk_apply(form());
+  });
+  $('btnCheck').addEventListener('click', function() {
+    busy(true); status('Conferindo...');
+    google.script.run.withSuccessHandler(function(r) { busy(false); show(r.text); status(''); })
+      .withFailureHandler(fail).blk_check(form());
+  });
+
+  // ===================== POR UNIDADE =====================
+  var U = { src: '', idCol: '', typesCol: '', read: false };
+
+  /**
+   * Seletor de unidades: chips agrupados por andar (401 -> andar 4), atalhos Todas/Nenhuma,
+   * por letra do tipo e por tipo. Grava os IDs marcados no input escondido (o servidor le dali).
+   */
+  function UnitPicker(boxId, hiddenId, countId, onChange) {
+    var P = { units: [], on: {} };
+    function floorOf(id) { return /^\d{3,}$/.test(id) ? String(Math.floor(Number(id) / 100)) : '—'; }
+    function emit() {
+      var ids = P.units.filter(function(u) { return P.on[u.id]; }).map(function(u) { return u.id; });
+      $(hiddenId).value = ids.join(', ');
+      $(countId).textContent = P.units.length ? ids.length + ' de ' + P.units.length : '';
+      if (onChange) onChange();
+    }
+    function setMany(pred, val) { P.units.forEach(function(u) { if (pred(u)) P.on[u.id] = val; }); }
+    function allOn(pred) { var l = P.units.filter(pred); return l.length && l.every(function(u) { return P.on[u.id]; }); }
+    function render() {
+      var box = $(boxId); box.innerHTML = '';
+      if (!P.units.length) { box.innerHTML = '<span class="sub">Nenhuma unidade na lista.</span>'; return; }
+      var q = document.createElement('div'); q.className = 'quick';
+      var btn = function(label, fn) {
+        var b = document.createElement('button'); b.className = 'secondary'; b.textContent = label;
+        b.addEventListener('click', function() { fn(); render(); emit(); }); q.appendChild(b);
+      };
+      btn('Todas', function() { setMany(function() { return true; }, true); });
+      btn('Nenhuma', function() { P.on = {}; });
+      var letters = [];
+      P.units.forEach(function(u) { var L = u.type.charAt(0).toUpperCase(); if (letters.indexOf(L) < 0) letters.push(L); });
+      letters.sort().forEach(function(L) {
+        btn('+' + L, function() { var p = function(u) { return u.type.charAt(0).toUpperCase() === L; }; setMany(p, !allOn(p)); });
+      });
+      var types = [];
+      P.units.forEach(function(u) { if (types.indexOf(u.type) < 0) types.push(u.type); });
+      types.sort(function(a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+      var sel = document.createElement('select');
+      sel.innerHTML = '<option value="">+ tipo…</option>';
+      types.forEach(function(t) {
+        var o = document.createElement('option'); o.value = t;
+        o.textContent = t + ' (' + P.units.filter(function(u) { return u.type === t; }).length + ')'; sel.appendChild(o);
+      });
+      sel.addEventListener('change', function() {
+        var t = sel.value; if (!t) return;
+        var p = function(u) { return u.type === t; }; setMany(p, !allOn(p)); render(); emit();
+      });
+      q.appendChild(sel);
+      box.appendChild(q);
+
+      var area = document.createElement('div'); area.className = 'upick';
+      var floors = [];
+      P.units.forEach(function(u) { var f = floorOf(u.id); if (floors.indexOf(f) < 0) floors.push(f); });
+      floors.forEach(function(f) {
+        var row = document.createElement('div'); row.className = 'ufl';
+        var inF = function(u) { return floorOf(u.id) === f; };
+        var lab = document.createElement('span'); lab.className = 'flr';
+        var n = P.units.filter(inF).length, k = P.units.filter(function(u) { return inF(u) && P.on[u.id]; }).length;
+        lab.textContent = (k === n ? '☑ ' : k ? '◩ ' : '☐ ') + (f === '—' ? 'Outras' : 'Andar ' + f) + ' · ' + k + '/' + n;
+        lab.title = 'Clique para marcar/desmarcar o andar inteiro';
+        lab.addEventListener('click', function() { setMany(inF, !allOn(inF)); render(); emit(); });
+        row.appendChild(lab);
+        P.units.filter(inF).forEach(function(u) {
+          var c = document.createElement('span');
+          c.className = 'chip u' + (P.on[u.id] ? ' on' : '');
+          c.textContent = u.id; c.title = u.type;
+          c.addEventListener('click', function() { P.on[u.id] = !P.on[u.id]; render(); emit(); });
+          row.appendChild(c);
+        });
+        area.appendChild(row);
+      });
+      var keep = $(boxId).getAttribute('data-scroll');
+      box.appendChild(area);
+      if (keep) area.scrollTop = Number(keep);
+      area.addEventListener('scroll', function() { $(boxId).setAttribute('data-scroll', area.scrollTop); });
+    }
+    P.set = function(units) {
+      var old = P.on; P.units = units || []; P.on = {};
+      P.units.forEach(function(u) { if (old[u.id]) P.on[u.id] = true; });
+      render(); emit();
+    };
+    return P;
+  }
+  var pickOnly = UnitPicker('unitOnlyPick', 'unitOnly', 'unitOnlyCount', function() { udirty(); });
+  var pickRow = UnitPicker('rowTargetsPick', 'rowTargets', 'rowTargetsCount', function() { $('btnRowApply').disabled = true; });
+  function udirty() { $('btnUnitApply').disabled = true; }
+  function uform() {
+    var shown = $('unitColsBox').className !== 'hide';
+    return {
+      src: U.src, unitsRange: $('unitsRange').value.trim(),
+      idCol: shown ? $('uIdCol').value : U.idCol, typesCol: shown ? $('uTypeCol').value : U.typesCol,
+      dest: $('unitDest').value.trim(), only: $('unitOnly').value.trim()
+    };
+  }
+  function syncPane() {
+    var u = radio('pane') === 'unit';
+    $('paneUnit').className = u ? '' : 'hide';
+    $('paneType').className = u ? 'hide' : '';
+    show(''); status('');
+    if (u && !U.read && $('unitsRange').value.trim()) unitRead();
+  }
+  function fillSelect(sel, columns, value) {
+    sel.innerHTML = '';
+    columns.forEach(function(c) { var o = document.createElement('option'); o.value = c.idx; o.textContent = c.header; sel.appendChild(o); });
+    sel.value = value;
+  }
+  function unitRead() {
+    if (!$('unitsRange').value.trim()) { status('Informe onde está a lista de unidades (ex.: A1:D131).', 'err'); return; }
+    busy(true); status('Lendo a lista...'); show('');
+    google.script.run.withSuccessHandler(function(d) {
+      busy(false); status(''); U.read = true;
+      U.idCol = String(d.idCol); U.typesCol = String(d.typesCol);
+      fillSelect($('uIdCol'), d.columns, d.idCol);
+      fillSelect($('uTypeCol'), d.columns, d.typesCol);
+      $('unitColsBox').className = '';
+      pickOnly.set(d.list); pickRow.set(d.list);
+      $('unitInfo').textContent = d.units + ' unidade(s) de ' + d.types + ' tipo(s) — ex.: ' + d.sample.join(' · ') + '. ' +
+        (d.destExists ? 'A aba destino já tem ' + d.destBlocks + ' unidade(s).' : 'A aba destino ainda não existe — será criada.');
+      udirty();
+    }).withFailureHandler(fail).blk_unitDescribe(uform());
+  }
+  function unitReset() { U.idCol = ''; U.typesCol = ''; $('unitColsBox').className = 'hide'; }
+
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=pane]'), function(r) { r.addEventListener('change', syncPane); });
+  $('btnUnitSel').addEventListener('click', function() {
+    google.script.run.withSuccessHandler(function(a1) { $('unitsRange').value = a1; unitReset(); unitRead(); })
+      .withFailureHandler(fail).blk_selectionA1(U.src);
+  });
+  $('unitsRange').addEventListener('change', function() { unitReset(); unitRead(); });
+  ['uIdCol', 'uTypeCol'].forEach(function(id) { $(id).addEventListener('change', unitRead); });
+  $('unitSrc').addEventListener('change', function() { U.src = $('unitSrc').value; unitReset(); unitRead(); });
+  ['unitDest', 'unitOnly'].forEach(function(id) { $(id).addEventListener('input', udirty); });
+
+  $('btnUnitPreview').addEventListener('click', function() {
+    busy(true); status('Montando o plano...'); show('');
+    google.script.run.withSuccessHandler(function(r) {
+      busy(false); show(r.text); $('btnUnitApply').disabled = !r.canApply;
+      status(r.canApply ? 'Confira o plano e clique em ▶️ Sincronizar.' : '', r.canApply ? 'ok' : '');
+    }).withFailureHandler(fail).blk_unitPreview(uform());
+  });
+  $('btnUnitApply').addEventListener('click', function() {
+    busy(true); status('Sincronizando... na primeira vez, com todas as unidades, pode levar alguns minutos.');
+    google.script.run.withSuccessHandler(function(r) {
+      busy(false); show(r.text); status(r.done ? 'Pronto.' : '', r.done ? 'ok' : '');
+    }).withFailureHandler(fail).blk_unitApply(uform());
+  });
+  // linha avulsa em unidades especificas
+  var R = { sel: null };
+  function rform() {
+    var f = uform(); f.rowSel = R.sel; f.rowTargets = $('rowTargets').value.trim();
+    f.rowExisting = radio('rowExisting'); f.rowAdd = $('rowAdd').value.trim(); return f;
+  }
+  function syncExisting() { $('rowAddBox').className = radio('rowExisting') === 'sum' ? 'row' : 'hide'; $('btnRowApply').disabled = true; }
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=rowExisting]'), function(r) { r.addEventListener('change', syncExisting); });
+  $('rowAdd').addEventListener('input', function() { $('btnRowApply').disabled = true; });
+  $('rowTargets').addEventListener('input', function() { $('btnRowApply').disabled = true; });
+  $('btnRowRead').addEventListener('click', function() {
+    busy(true); status('Lendo a seleção...'); show('');
+    google.script.run.withSuccessHandler(function(d) {
+      busy(false); status('');
+      R.sel = { sheet: d.sheet, r0: d.r0, r1: d.r1 };
+      $('rowModel').innerHTML = '';
+      var h = document.createElement('div');
+      h.textContent = (d.fromDest ? 'Unidade ' : 'Tipo ') + d.label + ' — linha ' + (d.r0 === d.r1 ? d.r0 : d.r0 + '–' + d.r1) + ' de ' + d.sheet;
+      h.style.fontWeight = '600';
+      $('rowModel').appendChild(h);
+      d.items.forEach(function(it) { var e = document.createElement('div'); e.textContent = '· ' + it; e.style.color = '#5f6368'; $('rowModel').appendChild(e); });
+      $('rowAdd').value = d.srcQtd || '';
+      $('rowAddCol').textContent = d.qtdLetter ? 'na coluna ' + d.qtdLetter + ' (QTD)' : 'sem coluna QTD';
+      $('btnRowApply').disabled = true;
+    }).withFailureHandler(fail).blk_unitRowRead(uform());
+  });
+  $('btnRowPreview').addEventListener('click', function() {
+    if (!R.sel) { status('Leia a seleção primeiro (📌 Ler seleção).', 'err'); return; }
+    busy(true); status('Montando o plano...'); show('');
+    google.script.run.withSuccessHandler(function(r) {
+      busy(false); show(r.text); $('btnRowApply').disabled = !r.canApply;
+      status(r.canApply ? 'Confira e clique em ▶️ Inserir.' : '', r.canApply ? 'ok' : '');
+    }).withFailureHandler(fail).blk_unitRowPreview(rform());
+  });
+  $('btnRowApply').addEventListener('click', function() {
+    busy(true); $('btnRowApply').disabled = true; status('Inserindo...');
+    google.script.run.withSuccessHandler(function(r) {
+      busy(false); show(r.text); status(r.done ? 'Pronto.' : '', r.done ? 'ok' : '');
+      if (r.done) { R.sel = null; $('rowModel').textContent = 'Feito. Para outra linha, selecione e clique em 📌 Ler seleção.'; }
+    }).withFailureHandler(fail).blk_unitRowApply(rform());
+  });
+
+  $('btnUnitCheck').addEventListener('click', function() {
+    busy(true); status('Conferindo...');
+    google.script.run.withSuccessHandler(function(r) { busy(false); show(r.text); status(''); })
+      .withFailureHandler(fail).blk_unitCheck(uform());
+  });
+
+  google.script.run.withSuccessHandler(function(d) {
+    $('sheetName').textContent = 'Aba de tipos: ' + d.sheetName;
+    U.src = d.sheetName;
+    var un = d.unit || {};
+    (un.sheets || [d.sheetName]).forEach(function(n) { var o = document.createElement('option'); o.value = n; o.textContent = n; $('unitSrc').appendChild(o); });
+    $('unitSrc').value = d.sheetName;
+    $('unitsRange').value = un.unitsRange || '';
+    $('unitDest').value = un.dest || 'FIXTURES/ UNIT';
+    U.idCol = un.idCol == null ? '' : String(un.idCol);
+    U.typesCol = un.typesCol == null ? '' : String(un.typesCol);
+    if (un.openUnit) document.querySelector('input[name=pane][value=unit]').checked = true;
+    syncPane();
+    $('typesRange').value = d.typesRange || '';
+    document.querySelector('input[name=kind][value=' + (d.kind === 'ana' ? 'ana' : 'syn') + ']').checked = true;
+    syncKind(); syncMode();
+    if (d.typesRange && !un.openUnit) read(false);
+  }).withFailureHandler(fail).blk_getSidebarData();
+</script>
+</body>
+</html>

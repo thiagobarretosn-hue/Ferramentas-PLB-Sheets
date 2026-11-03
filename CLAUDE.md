@@ -87,8 +87,14 @@ Ferramentas-PLB-Sheets/
 **Ferramentas removidas (07/2026):** Template (planilha central), Fixadores, ConditionalFormat,
 Logger — código preservado em `C:\DEV\_OBSOLETO\Sheets\Ferramentas-PLB-Sheets-higiene-2026-07-08\`.
 
-**Submittal (removido 30/09/2026):** vive SÓ em `C:\DEV\Sheets\Submittal-GAS` (repositório próprio).
-Não recriar `Submittal.gs`/`SubmittalSidebar.html` aqui — a cópia que existia ficou para trás da original.
+**Submittal (de volta em 03/11/2026):** veio do `C:\DEV\Sheets\Submittal-GAS` (agora aposentado — o
+deploy de lá está bloqueado, porque apagaria as ferramentas PLB do projeto). Um código só vai para
+todas as planilhas: `Submittal*.gs`, `SubmittalMenu.gs` (menu 📦 Submittal, separado do 🛠️ Sheet Tools),
+`SubmittalSidebar.html`, `BlocksSidebar.html`; testes `*.test.js` rodam no deploy.
+- **Chaves:** `Modules.gs` (`MODULES.SUBMITTAL`, `BOM`, ... `false` = some do menu e para a automação).
+- O menu 📦 Submittal só aparece na planilha com a aba `DATA BASE SUBMITTAL`.
+- Super Busca é a do Submittal (seletor de fonte RAW / SUB BASE). Cores: gatilho próprio, menos onde a
+  automação do Submittal está ativa (lá o gatilho dela pinta). `lib/Shared` cobre o que o Submittal usava.
 
 ---
 
