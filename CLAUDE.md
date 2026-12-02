@@ -70,7 +70,9 @@ Ferramentas-PLB-Sheets/
 ├── CLAUDE.md              # Este arquivo (não vai ao GAS — .claspignore)
 ├── .clasp.json / .claspignore / appsscript.json
 ├── Menu.gs                # onOpen() — fonte da verdade das ferramentas ativas
-├── BOM.gs                 + BomSidebar.html          # Gerador de BOM
+├── BOM.gs                 + BomSidebar.html          # Gerador de BOM (sidebar via template)
+├── BomLogic.gs            + BomLogic.test.js         # BOM: lógica pura (seções, obs, unidades, KOJO) — testes Node
+├── KojoShared.gs          + KojoSegments.html        # Código KOJO 6 segmentos: persistência + componente (BOM e Request)
 ├── Request.gs             + RequestSidebar.html      # Gerador de Request KOJO
 ├── SheetManager.gs        + SheetManagerSidebar.html      # Gerenciador de Abas
 ├── ColorConfig.gs         + color-config-sidebar.html# Cores por grupo

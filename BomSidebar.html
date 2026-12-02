@@ -322,7 +322,26 @@
     .status.error { background: var(--danger); color: white; }
     .status.info { background: var(--primary); color: white; }
 
+      /* V3.7 */
+    .section-order-list { margin-top:4px; }
+    .section-order-row { display:flex; align-items:center; gap:4px; font-size:11px; padding:2px 4px; border:1px solid var(--border); border-radius:3px; margin-bottom:2px; background:#fafafa; }
+    .section-order-row span { flex:1; }
+    .section-order-row button { font-size:9px; padding:1px 5px; cursor:pointer; }
+    #previewBody tr.row-selected td { background:#dbe7ff !important; }
+    #previewBody td.preview-combo { cursor:pointer; user-select:none; }
+    .kojo-template-bar { display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding:6px 0; font-size:11px; }
+    .kojo-template-bar .kt-label { font-weight:600; }
+    .kojo-template-bar #kojoTemplateInput { flex:1 1 140px; min-width:120px; font-size:11px; padding:4px; }
+    .kojo-template-bar .kt-tokens button { font-size:10px; padding:2px 6px; border:1px solid var(--border); background:#f0f4ff; border-radius:3px; cursor:pointer; }
+    .kojo-template-bar .kt-sep input { width:28px; font-size:11px; padding:3px; text-align:center; }
+    /* 2 linhas: trecho em cima (largura toda); seção + observação + remover embaixo */
+    .obs-rule-row { display:grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap:3px; margin-bottom:6px; align-items:center;
+                    padding:4px; border:1px solid var(--border); border-radius:4px; background:#fafafa; }
+    .obs-rule-row .obs-match { grid-column: 1 / 3; }
+    .obs-rule-row input, .obs-rule-row select { min-width:0; font-size:11px; padding:4px; }
+    .obs-rule-row button { border:none; background:none; color:#c0392b; cursor:pointer; font-size:13px; }
   </style>
+  <?!= include('KojoSegments'); ?>
 </head>
 <body>
 
@@ -367,6 +386,17 @@
               <select id="groupL3Select" onchange="onGroupChange()"><option value="">-- Nenhum --</option></select>
             </div>
           </div>
+
+          <div class="config-section">
+            <h3>Seções (blocos dentro do relatório)</h3>
+            <div class="form-group">
+              <label for="sectionColSelect">Seções por</label>
+              <select id="sectionColSelect" onchange="onSectionChange()"></select>
+            </div>
+            <p class="excl-note">Um bloco por valor da coluna, empilhados no mesmo relatório, na ordem abaixo
+              (use ▲ ▼). Célula com vários valores (<code>PHASE 1, FINAL</code>) entra em cada bloco.</p>
+            <div id="sectionOrderList" class="section-order-list"></div>
+          </div>
           <div class="generate-btn-wrap">
             <button type="button" class="btn btn-success" id="generateBtn" onclick="generateReports()" disabled>
               Gerar Relatórios
@@ -383,19 +413,59 @@
             </div>
             <div class="form-group">
               <label for="col2Select">Coluna 2 (Descrição)</label>
-              <select id="col2Select" onchange="saveState()"></select>
+              <select id="col2Select" onchange="saveState(); loadDescDatalist();"></select>
             </div>
             <div class="form-group">
-              <label for="col3Select">Coluna 3 (UOM)</label>
+              <label for="col3Select">Coluna 3 (UPC)</label>
               <select id="col3Select" onchange="saveState()"></select>
             </div>
             <div class="form-group">
-              <label for="col4Select">Coluna 4 (UPC)</label>
+              <label for="col4Select">Coluna 4 (UOM)</label>
               <select id="col4Select" onchange="saveState()"></select>
             </div>
             <div class="form-group">
               <label for="col5Select">Coluna 5 (Quantidade)</label>
               <select id="col5Select" onchange="saveState()"></select>
+            </div>
+            <div class="form-group">
+              <label for="col6Select">Coluna 6 (Observações) — opcional</label>
+              <select id="col6Select" onchange="saveState()"></select>
+            </div>
+          </div>
+
+          <div class="config-section">
+            <h3>Observações automáticas</h3>
+            <p class="excl-note">Item em <strong>mais de uma seção</strong> cuja descrição contém o trecho recebe a
+              observação no bloco escolhido. Na coluna de observações da aba, <code>PHASE 1: texto; FINAL: texto</code>
+              também separa o texto por seção.</p>
+            <div id="obsRulesContainer"></div>
+            <datalist id="descDatalist"></datalist>
+            <button type="button" class="btn-add-excl" onclick="addObsRule()">+ Observação</button>
+          </div>
+
+          <div class="config-section">
+            <h3>Unidades (linha UNITS)</h3>
+            <p class="excl-note">Lista no cabeçalho as unidades de cada relatório. As colunas são ligadas sozinhas
+              pelos valores (TYPE ↔ a coluna com os mesmos tipos); dá para trocar. Sem aba = sem a linha.</p>
+            <div class="form-group">
+              <label for="unitsSheetSelect">Aba de unidades</label>
+              <select id="unitsSheetSelect" onchange="onUnitsSheetChange()"><option value="">-- Nenhuma --</option></select>
+            </div>
+            <div class="form-group">
+              <label for="unitsIdSelect">Coluna do ID da unidade</label>
+              <select id="unitsIdSelect" onchange="saveState()"></select>
+            </div>
+            <div class="form-group" id="unitsL1Group">
+              <label for="unitsL1Select" id="unitsL1Label">Nível 1 corresponde a</label>
+              <select id="unitsL1Select" onchange="saveState()"></select>
+            </div>
+            <div class="form-group" id="unitsL2Group">
+              <label for="unitsL2Select" id="unitsL2Label">Nível 2 corresponde a</label>
+              <select id="unitsL2Select" onchange="saveState()"></select>
+            </div>
+            <div class="form-group" id="unitsL3Group">
+              <label for="unitsL3Select" id="unitsL3Label">Nível 3 corresponde a</label>
+              <select id="unitsL3Select" onchange="saveState()"></select>
             </div>
           </div>
 
@@ -410,8 +480,10 @@
               <input type="text" id="bomInput" oninput="saveState()">
             </div>
             <div class="form-group">
-              <label for="kojoInput">KOJO Prefixo</label>
-              <input type="text" id="kojoInput" oninput="saveState()">
+              <label>Código KOJO (prefixo)</label>
+              <div id="kojoSegmentsContainer"></div>
+              <div class="kojo-prefix-preview" id="kojoPrefixPreview"></div>
+              <input type="hidden" id="kojoInput">
             </div>
             <div class="form-group">
               <label for="engineerInput">Engenheiro</label>
@@ -542,13 +614,32 @@
             <button class="btn btn-small btn-primary" onclick="findAndReplaceKojo()">Subst. Todos</button>
           </div>
         </div>
+        <!-- V3.7: sufixo montado com dados da planilha -->
+        <div class="kojo-template-bar">
+          <span class="kt-label">Modelo do sufixo</span>
+          <input type="text" id="kojoTemplateInput" placeholder="{N1}.{UNITS}" oninput="saveState()"
+                 title="Use os botões ao lado ou digite. Ex.: {N1}.{UNITS} → A2.615-715">
+          <span class="kt-tokens">
+            <button type="button" onclick="insertKojoToken('{N1}')" title="Valor do Nível 1">Nível 1</button>
+            <button type="button" onclick="insertKojoToken('{N2}')" title="Valor do Nível 2">Nível 2</button>
+            <button type="button" onclick="insertKojoToken('{N3}')" title="Valor do Nível 3">Nível 3</button>
+            <button type="button" onclick="insertKojoToken('{UNITS}')" title="Unidades da combinação (aba de unidades)">Unidades</button>
+            <button type="button" onclick="insertKojoToken('{FLOORS}')" title="Andares dessas unidades">Andares</button>
+            <button type="button" onclick="insertKojoToken('{COUNT}')" title="Quantidade de unidades">Qtd. unid.</button>
+          </span>
+          <label class="kt-sep" title="Separador da lista de unidades/andares">sep.
+            <input type="text" id="kojoListSepInput" value="-" maxlength="3" oninput="saveState()">
+          </label>
+          <button type="button" class="btn btn-small btn-primary" id="applyKojoTemplateBtn" onclick="applyKojoTemplate()"
+                  title="Aplica nas linhas selecionadas (clique, Ctrl+clique, Shift+clique). Sem seleção: nas marcadas.">Aplicar aos marcados</button>
+        </div>
         <div class="preview-container">
           <table id="previewTable">
             <thead>
               <tr>
                 <th><input type="checkbox" onchange="toggleAllPreview(this.checked)"></th>
                 <th>Combinação</th>
-                <th>Sufixo Kojo</th>
+                <th>Sufixo Kojo <span class="kt-label" style="font-weight:normal" title="Nome da aba gerada">(aba: BOM-&lt;TASK&gt;-&lt;sufixo&gt;)</span></th>
               </tr>
             </thead>
             <tbody id="previewBody">
@@ -597,7 +688,12 @@
       PROJECT: 'Project', BOM: 'BOM', KOJO_PREFIX: 'KOJO Prefixo', ENGINEER: 'Engenheiro', VERSION: 'Versão',
       SORT_BY: 'CLASSIFICAR POR', SORT_ORDER: 'ORDEM',
       DRIVE_FOLDER_ID: 'Pasta Drive ID', PDF_PREFIX: 'PDF Prefixo',
-      PDF_BLOCKS: 'PDF Blocos Nome'
+      PDF_BLOCKS: 'PDF Blocos Nome',
+      // V3.7
+      SECTION_COL: 'Seção Coluna', SECTION_ORDER: 'Seção Ordem', KOJO_SEGMENTS: 'KOJO Segmentos', KOJO_TEMPLATE: 'Modelo Sufixo', KOJO_LIST_SEP: 'Separador Lista Sufixo',
+      COL_6: 'Coluna 6', OBS_RULES: 'Regras de Observação',
+      UNITS_SHEET: 'Aba Unidades', UNITS_ID: 'Unidades Coluna ID',
+      UNITS_L1: 'Unidades Nível 1', UNITS_L2: 'Unidades Nível 2', UNITS_L3: 'Unidades Nível 3'
     };
 
     const formFields = {
@@ -606,8 +702,23 @@
       'col1Select': CONFIG_KEYS.COL_1, 'col2Select': CONFIG_KEYS.COL_2, 'col3Select': CONFIG_KEYS.COL_3, 'col4Select': CONFIG_KEYS.COL_4, 'col5Select': CONFIG_KEYS.COL_5,
       'projectInput': CONFIG_KEYS.PROJECT, 'bomInput': CONFIG_KEYS.BOM, 'kojoInput': CONFIG_KEYS.KOJO_PREFIX, 'engineerInput': CONFIG_KEYS.ENGINEER, 'versionInput': CONFIG_KEYS.VERSION,
       'sortBySelect': CONFIG_KEYS.SORT_BY, 'sortOrderSelect': CONFIG_KEYS.SORT_ORDER,
-      'folderInput': CONFIG_KEYS.DRIVE_FOLDER_ID
+      'folderInput': CONFIG_KEYS.DRIVE_FOLDER_ID,
+      'sectionColSelect': CONFIG_KEYS.SECTION_COL,
+      'kojoTemplateInput': CONFIG_KEYS.KOJO_TEMPLATE, 'kojoListSepInput': CONFIG_KEYS.KOJO_LIST_SEP,
+      'col6Select': CONFIG_KEYS.COL_6,
+      'unitsSheetSelect': CONFIG_KEYS.UNITS_SHEET, 'unitsIdSelect': CONFIG_KEYS.UNITS_ID,
+      'unitsL1Select': CONFIG_KEYS.UNITS_L1, 'unitsL2Select': CONFIG_KEYS.UNITS_L2, 'unitsL3Select': CONFIG_KEYS.UNITS_L3
     };
+
+    // V3.7: selects de colunas da aba de unidades — enquanto as colunas não chegaram do
+    // servidor, getState devolve o valor salvo (senão o primeiro saveState apagava a config)
+    const UNITS_COL_SELECTS = ['unitsIdSelect', 'unitsL1Select', 'unitsL2Select', 'unitsL3Select'];
+    let unitsColumnsPending = true;
+    let allSheetNames = [];
+    let sectionValues = [];          // seções da coluna "Seções por" (ordem do dropdown)
+    let obsRulesRendered = false;    // getState só lê as linhas depois de desenhadas
+    const COL_ORDER_FLAG = 'Colunas UPC/UOM v3.7';
+    let kojoUi = null;               // componente KojoSegments (KojoSegments.html)
 
     // =========================================================
     // 1. INICIALIZAÇÃO
@@ -629,13 +740,17 @@
         currentConfig = { ...currentConfig, ...savedState.settings };
       }
 
-      // V3.5: Coluna 3 passou a ser UOM e Coluna 4 UPC. Config salva na ordem antiga
-      // (3 = UPC, 4 = UOM) é trocada uma vez; a próxima gravação persiste a ordem nova.
-      const c3 = String(currentConfig[CONFIG_KEYS.COL_3] || '').toUpperCase();
-      const c4 = String(currentConfig[CONFIG_KEYS.COL_4] || '').toUpperCase();
-      if (c3.includes('UPC') && c4.includes('UOM')) {
-        [currentConfig[CONFIG_KEYS.COL_3], currentConfig[CONFIG_KEYS.COL_4]] =
-          [currentConfig[CONFIG_KEYS.COL_4], currentConfig[CONFIG_KEYS.COL_3]];
+      // V3.7: Coluna 3 = UPC e Coluna 4 = UOM (modelo Sheet10; a V3.5 tinha invertido).
+      // Config salva na ordem da V3.5 (3 = UOM, 4 = UPC) é trocada UMA vez — a marca
+      // impede a troca de voltar a cada abertura e respeita escolha manual depois.
+      if (!currentConfig[COL_ORDER_FLAG]) {
+        const c3 = String(currentConfig[CONFIG_KEYS.COL_3] || '').toUpperCase();
+        const c4 = String(currentConfig[CONFIG_KEYS.COL_4] || '').toUpperCase();
+        if (c3.includes('UOM') && c4.includes('UPC')) {
+          [currentConfig[CONFIG_KEYS.COL_3], currentConfig[CONFIG_KEYS.COL_4]] =
+            [currentConfig[CONFIG_KEYS.COL_4], currentConfig[CONFIG_KEYS.COL_3]];
+        }
+        currentConfig[COL_ORDER_FLAG] = true;
       }
 
       // Popular Aba Origem
@@ -649,6 +764,13 @@
 
       populateGroupDropdowns();
       populateReportConfig();
+      mountKojoSegments(data);
+      allSheetNames = data.allSheets || [];
+      populateUnitsSheetSelect();
+      loadUnitsColumns();
+      renderObsRules(currentConfig[CONFIG_KEYS.OBS_RULES]);
+      loadSectionValues();
+      loadDescDatalist();
 
       // Auto-detecta se não há config salva OU se a coluna salva não existe mais na aba atual
       const savedCol2 = savedState && savedState.settings && savedState.settings[CONFIG_KEYS.COL_2];
@@ -684,6 +806,9 @@
       showStatus('Carregando colunas da nova aba...', 'info');
       google.script.run
         .withSuccessHandler(columns => {
+          // V3.7: o que está na tela vale mais que a config carregada na abertura
+          // (sem isto, "Dividir por vírgula" e os textos voltavam ao valor antigo)
+          currentConfig = { ...currentConfig, ...getState().settings };
           allColumns = columns || [];
           populateGroupDropdowns();
           populateReportConfig();
@@ -692,6 +817,8 @@
           document.getElementById('exclFiltersContainer').innerHTML = '';
           saveState();
           loadPanels();
+          loadSectionValues();
+          loadDescDatalist();
         })
         .withFailureHandler(onError)
         .getSheetColumnsByName(newSource);
@@ -707,10 +834,11 @@
       const patterns = [
         ['col1Select',   ['UNIT ID', 'UNIT_ID', 'FLOOR ID', 'ID']],
         ['col2Select',   ['DESC', 'DESCRIPTION']],
-        ['col3Select',   ['UOM', 'UNIT OF MEASURE']],
-        ['col4Select',   ['UPC']],
-        ['col5Select',   ['PROJECT', 'QTY', 'QUANTITY']],
+        ['col3Select',   ['UPC']],
+        ['col4Select',   ['UOM', 'UNIT OF MEASURE']],
+        ['col5Select',   ['PROJECT', 'QTY', 'QUANTITY', 'TOTAL']],
         ['sortBySelect', ['DESC', 'DESCRIPTION']],
+        ['sectionColSelect', ['PHASE', 'FASE']],
       ];
 
       let anyChanged = false;
@@ -767,9 +895,10 @@
 
         const el = document.getElementById(elementId);
         if (!el) continue;
+        if (elementId.startsWith('units')) continue;   // populateUnits* / _fillUnitsColumnSelects
 
         if (el.tagName === 'SELECT') {
-          if (elementId.startsWith('col') || elementId === 'sortBySelect') {
+          if (elementId.startsWith('col') || elementId === 'sortBySelect' || elementId === 'sectionColSelect') {
             el.options.length = 0;
             el.add(new Option('-- Selecione a Coluna --', ''));
             allColumns.forEach(colName => {
@@ -790,7 +919,11 @@
     // 2. CARREGAR PAINÉIS DE FILTRO
     // =========================================================
     function onGroupChange() {
+      // Níveis mudaram: a ligação com a aba de unidades é refeita pelos valores
+      [1, 2, 3].forEach(n => { currentConfig[CONFIG_KEYS['UNITS_L' + n]] = ''; });
       saveState();
+      updateUnitsLevelLabels();
+      loadUnitsColumns();
       loadPanels();
       _updatePdfGroupLabels({
         l1: document.getElementById('groupL1Select').value,
@@ -813,6 +946,9 @@
         exclContainer.innerHTML = '';
         (state.settings['Filtros de Exclusão'] || []).forEach(f => addExclFilter(f.col, f.vals));
       }
+
+      loadSectionValues();
+      loadDescDatalist();
 
       // Recarrega os painéis L1/L2/L3 (valores frescos) e reaplica seleção + preview
       loadPanels(state);
@@ -1014,6 +1150,8 @@
 
     function buildPreviewTable(combinations) {
       generatedCombinations = [];
+      lastPreviewRow = null;
+      setTimeout(_updateApplyBtnLabel, 0);
       const tbody = document.getElementById('previewBody');
       tbody.innerHTML = '';
 
@@ -1041,13 +1179,16 @@
         cb.type = 'checkbox';
         cb.className = 'preview-check';
         cb.dataset.combination = combo;
+        cb.title = 'Gerar esta combinação. Shift+clique = intervalo; numa linha selecionada, vale para todas as selecionadas';
         cb.checked = true;
-        cb.addEventListener('change', () => saveState());
+        cb.addEventListener('click', e => onPreviewCheckClick(e, cb));
         tdCb.appendChild(cb);
 
         // Combinação
         const tdCombo = document.createElement('td');
         tdCombo.textContent = displayCombo;
+        tdCombo.className = 'preview-combo';
+        tdCombo.title = 'Clique para selecionar (Ctrl = vários, Shift = intervalo) e aplicar o modelo do sufixo';
 
         // Sufixo Kojo
         const tdSuffix = document.createElement('td');
@@ -1059,6 +1200,8 @@
         input.addEventListener('input', () => saveState());
         tdSuffix.appendChild(input);
 
+        tr.dataset.combination = combo;
+        tr.addEventListener('click', e => onPreviewRowClick(e, tr));
         tr.appendChild(tdCb);
         tr.appendChild(tdCombo);
         tr.appendChild(tdSuffix);
@@ -1094,6 +1237,117 @@
 
       showStatus(`${count} sufixo(s) atualizado(s)!`, 'success');
       saveState();
+    }
+
+    // V3.7: código KOJO em 6 segmentos (OBRA.TRADE.TASK.ORIGIN.BUILDING.LOCATION) — componente
+    // compartilhado com o Request (KojoSegments.html). A escolha é a mesma nas duas
+    // ferramentas (KojoShared.gs). Ordem de origem: compartilhada → config do BOM → prefixo
+    // antigo em texto, convertido pela posição.
+    function mountKojoSegments(data) {
+      const tables = data.kojoSegments || [];
+      const saved = currentConfig[CONFIG_KEYS.KOJO_SEGMENTS];
+      const codes = KojoSegments.hasAny(data.sharedKojo) ? data.sharedKojo
+        : KojoSegments.hasAny(saved) ? saved
+        : KojoSegments.parsePrefix(tables, currentConfig[CONFIG_KEYS.KOJO_PREFIX]);
+      kojoUi = KojoSegments.mount({
+        container: document.getElementById('kojoSegmentsContainer'),
+        preview: document.getElementById('kojoPrefixPreview'),
+        tables: tables,
+        codes: codes,
+        previewSuffix: '<sufixo>',
+        onChange: prefix => {
+          document.getElementById('kojoInput').value = prefix;
+          saveState();
+        }
+      });
+      document.getElementById('kojoInput').value = kojoUi.prefix();
+      // Primeira vez (nada compartilhado ainda): publica a escolha para o Request
+      if (!KojoSegments.hasAny(data.sharedKojo) && KojoSegments.hasAny(codes)) {
+        google.script.run.withFailureHandler(() => {}).saveSharedKojoSegments(codes);
+      }
+    }
+
+    // V3.7: seleção de linhas da pré-visualização, separada do checkbox de gerar.
+    // Clique = só esta; Ctrl+clique = soma/tira; Shift+clique = intervalo desde a última.
+    let lastPreviewRow = null;
+    function onPreviewRowClick(e, tr) {
+      if (e.target.closest('input, button, select, textarea')) return;   // checkbox e sufixo seguem normais
+      const rows = Array.from(document.querySelectorAll('#previewBody tr[data-combination]'));
+      if (e.shiftKey && lastPreviewRow && rows.includes(lastPreviewRow)) {
+        const a = rows.indexOf(lastPreviewRow), b = rows.indexOf(tr);
+        if (!(e.ctrlKey || e.metaKey)) rows.forEach(r => r.classList.remove('row-selected'));
+        rows.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(r => r.classList.add('row-selected'));
+      } else if (e.ctrlKey || e.metaKey) {
+        tr.classList.toggle('row-selected');
+        lastPreviewRow = tr;
+      } else {
+        const only = tr.classList.contains('row-selected') && rows.filter(r => r.classList.contains('row-selected')).length === 1;
+        rows.forEach(r => r.classList.remove('row-selected'));
+        if (!only) tr.classList.add('row-selected');   // clicar de novo na única selecionada limpa
+        lastPreviewRow = tr;
+      }
+      window.getSelection && window.getSelection().removeAllRanges();   // Shift+clique não seleciona texto
+      _updateApplyBtnLabel();
+    }
+
+    // Checkbox de gerar: Shift+clique marca/desmarca o intervalo desde o último checkbox clicado;
+    // clicar no checkbox de uma linha selecionada (Ctrl/Shift) aplica a todas as selecionadas.
+    let lastPreviewCheck = null;
+    function onPreviewCheckClick(e, cb) {
+      const state = cb.checked;   // já é o valor novo
+      const all = Array.from(document.querySelectorAll('.preview-check'));
+      const tr = cb.closest('tr');
+      let targets = [];
+      if (e.shiftKey && lastPreviewCheck && all.includes(lastPreviewCheck)) {
+        const a = all.indexOf(lastPreviewCheck), b = all.indexOf(cb);
+        targets = all.slice(Math.min(a, b), Math.max(a, b) + 1);
+      } else if (tr && tr.classList.contains('row-selected')) {
+        targets = Array.from(document.querySelectorAll('#previewBody tr.row-selected .preview-check'));
+      }
+      targets.forEach(x => { x.checked = state; });
+      lastPreviewCheck = cb;
+      window.getSelection && window.getSelection().removeAllRanges();
+      saveState();
+    }
+
+    function _updateApplyBtnLabel() {
+      const n = document.querySelectorAll('#previewBody tr.row-selected').length;
+      document.getElementById('applyKojoTemplateBtn').textContent = n ? `Aplicar aos ${n} selecionado(s)` : 'Aplicar aos marcados';
+    }
+
+    // V3.7: modelo do sufixo com dados da planilha
+    function insertKojoToken(token) {
+      const el = document.getElementById('kojoTemplateInput');
+      const start = el.selectionStart ?? el.value.length;
+      const end = el.selectionEnd ?? el.value.length;
+      el.value = el.value.slice(0, start) + token + el.value.slice(end);
+      el.focus();
+      el.selectionStart = el.selectionEnd = start + token.length;
+      saveState();
+    }
+
+    function applyKojoTemplate() {
+      const template = document.getElementById('kojoTemplateInput').value.trim();
+      if (!template) { showStatus('Escreva o modelo do sufixo (ex.: {N1}.{UNITS}).', 'error'); return; }
+      // Linhas selecionadas (Ctrl/Shift) têm prioridade; sem seleção, vale o que está marcado
+      const selected = Array.from(document.querySelectorAll('#previewBody tr.row-selected')).map(tr => tr.dataset.combination);
+      const combos = selected.length ? selected
+        : Array.from(document.querySelectorAll('.preview-check:checked')).map(cb => cb.dataset.combination);
+      if (combos.length === 0) { showStatus('Selecione (clique/Ctrl/Shift) ou marque as combinações que vão receber o modelo.', 'error'); return; }
+      showStatus('Montando sufixos...', 'info');
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!res || !res.success) { onError(new Error(res ? res.message : 'Falha ao montar sufixos')); return; }
+          let n = 0;
+          combos.forEach(combo => {
+            const input = document.querySelector(`.kojo-suffix[data-combination="${CSS.escape(combo)}"]`);
+            if (input && res.suffixes[combo] !== undefined) { input.value = res.suffixes[combo]; n++; }
+          });
+          saveState();
+          showStatus(`${n} sufixo(s) preenchido(s).`, 'success');
+        })
+        .withFailureHandler(onError)
+        .buildKojoSuffixes(combos, template, document.getElementById('kojoListSepInput').value, getState().settings);
     }
 
     // =========================================================
@@ -1132,11 +1386,14 @@
         .withSuccessHandler(result => {
           if (result.success) {
             const skipped = result.skipped || [];
-            if (skipped.length === 0) {
+            const warnings = result.warnings || [];
+            if (skipped.length === 0 && warnings.length === 0) {
               showStatus(`✅ ${result.created} relatórios criados!`, 'success');
             } else {
-              const list = skipped.map(s => `${s.name} (${s.reason})`).join('; ');
-              showStatus(`⚠️ ${result.created} criado(s), ${skipped.length} pulado(s): ${list}`, 'error', 15000);
+              const parts = [`⚠️ ${result.created} criado(s)`];
+              if (skipped.length) parts.push(`${skipped.length} pulado(s): ` + skipped.map(s => `${s.name} (${s.reason})`).join('; '));
+              if (warnings.length) parts.push('conferir: ' + warnings.map(s => `${s.name} (${s.reason})`).join('; '));
+              showStatus(parts.join(' — '), 'error', 15000);
             }
           } else {
             onError(new Error(result.message));
@@ -1609,6 +1866,233 @@
     }
 
     // =========================================================
+    // 7b. UNIDADES (V3.7)
+    // =========================================================
+    function populateUnitsSheetSelect() {
+      const sel = document.getElementById('unitsSheetSelect');
+      sel.options.length = 1;
+      allSheetNames.forEach(name => {
+        const o = new Option(name, name);
+        o.selected = (name === currentConfig[CONFIG_KEYS.UNITS_SHEET]);
+        sel.add(o);
+      });
+      updateUnitsLevelLabels();
+    }
+
+    function updateUnitsLevelLabels() {
+      [1, 2, 3].forEach(n => {
+        const col = document.getElementById(`groupL${n}Select`).value;
+        document.getElementById(`unitsL${n}Label`).textContent = `Nível ${n} (${col}) corresponde a`;
+        // Nível sem coluna não tem o que ligar: some da tela
+        document.getElementById(`unitsL${n}Group`).style.display = col ? '' : 'none';
+      });
+    }
+
+    function _fillUnitsColumnSelects(columns) {
+      UNITS_COL_SELECTS.forEach(id => {
+        const el = document.getElementById(id);
+        const saved = currentConfig[formFields[id]] || '';
+        el.options.length = 0;
+        el.add(new Option(id === 'unitsIdSelect' ? '-- Selecione a Coluna --' : '-- Sem ligação --', ''));
+        columns.forEach(c => {
+          const o = new Option(c, c);
+          o.selected = (c === saved);
+          el.add(o);
+        });
+      });
+    }
+
+    function loadUnitsColumns() {
+      const sheet = document.getElementById('unitsSheetSelect').value;
+      if (!sheet) {
+        _fillUnitsColumnSelects([]);
+        unitsColumnsPending = false;
+        return;
+      }
+      unitsColumnsPending = true;
+      google.script.run
+        .withSuccessHandler(columns => {
+          _fillUnitsColumnSelects(columns || []);
+          unitsColumnsPending = false;
+          autoDetectUnits();
+        })
+        .withFailureHandler(err => { unitsColumnsPending = false; onError(err); })
+        .getSheetColumnsByName(sheet);
+    }
+
+    /**
+     * Preenche sozinho o que está vazio na ligação com a aba de unidades: ID pelo
+     * cabeçalho, cada nível pela coluna com os mesmos valores. Não mexe no que já
+     * está escolhido.
+     */
+    function autoDetectUnits() {
+      const unitsSheet = document.getElementById('unitsSheetSelect').value;
+      if (!unitsSheet) return;
+      const groups = [1, 2, 3].map(n => document.getElementById(`groupL${n}Select`).value);
+      const missing = !document.getElementById('unitsIdSelect').value ||
+        groups.some((g, i) => g && !document.getElementById(`unitsL${i + 1}Select`).value);
+      if (!missing) return;
+      google.script.run
+        .withSuccessHandler(res => {
+          const fill = (id, val) => {
+            const el = document.getElementById(id);
+            if (!el.value && val) { el.value = val; currentConfig[formFields[id]] = val; }
+          };
+          fill('unitsIdSelect', res.id);
+          (res.levels || []).forEach((v, i) => { if (groups[i]) fill(`unitsL${i + 1}Select`, v); });
+          saveState();
+        })
+        .withFailureHandler(onError)
+        .autoDetectUnitsColumns(_getSourceSheet(), groups, unitsSheet);
+    }
+
+    // =========================================================
+    // 7c. SEÇÕES E OBSERVAÇÕES AUTOMÁTICAS (V3.7)
+    // =========================================================
+    function loadSectionValues() {
+      const col = document.getElementById('sectionColSelect').value;
+      if (!col) { sectionValues = []; renderSectionOrder(); refreshObsSectionOptions(); return; }
+      google.script.run
+        .withSuccessHandler(vals => {
+          // Ordem salva primeiro (a que o usuário arrumou), depois as seções novas
+          const found = vals || [];
+          const up = v => String(v).trim().toUpperCase();
+          const saved = (getState().settings[CONFIG_KEYS.SECTION_ORDER] || currentConfig[CONFIG_KEYS.SECTION_ORDER] || [])
+            .filter(v => found.some(f => up(f) === up(v)));
+          sectionValues = saved.concat(found.filter(f => !saved.some(v => up(v) === up(f))));
+          renderSectionOrder();
+          refreshObsSectionOptions();
+        })
+        .withFailureHandler(onError)
+        .getSectionValues(col, _getSourceSheet());
+    }
+
+    // Lista das seções com ▲ ▼: a ordem daqui é a ordem dos blocos no relatório
+    function renderSectionOrder() {
+      const box = document.getElementById('sectionOrderList');
+      box.innerHTML = '';
+      if (!document.getElementById('sectionColSelect').value) return;
+      if (!sectionValues.length) { box.textContent = 'Nenhum valor na coluna.'; return; }
+      sectionValues.forEach((v, i) => {
+        const row = document.createElement('div');
+        row.className = 'section-order-row';
+        const name = document.createElement('span');
+        name.textContent = `${i + 1}. ${v}`;
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button'; upBtn.textContent = '▲'; upBtn.disabled = i === 0;
+        upBtn.onclick = () => moveSection(i, -1);
+        const dnBtn = document.createElement('button');
+        dnBtn.type = 'button'; dnBtn.textContent = '▼'; dnBtn.disabled = i === sectionValues.length - 1;
+        dnBtn.onclick = () => moveSection(i, 1);
+        row.append(name, upBtn, dnBtn);
+        box.appendChild(row);
+      });
+    }
+
+    function moveSection(i, delta) {
+      const j = i + delta;
+      if (j < 0 || j >= sectionValues.length) return;
+      [sectionValues[i], sectionValues[j]] = [sectionValues[j], sectionValues[i]];
+      renderSectionOrder();
+      refreshObsSectionOptions();
+      saveState();
+    }
+
+    // Sugestões de descrição para o campo "trecho" (o usuário pode digitar só uma parte)
+    function loadDescDatalist() {
+      const col = document.getElementById('col2Select').value;
+      const dl = document.getElementById('descDatalist');
+      if (!col) { dl.innerHTML = ''; return; }
+      google.script.run
+        .withSuccessHandler(vals => {
+          dl.innerHTML = '';
+          (vals || []).forEach(v => { const o = document.createElement('option'); o.value = String(v); dl.appendChild(o); });
+        })
+        .withFailureHandler(() => {})
+        .getUniqueValuesForColumn(col, _getSourceSheet());
+    }
+
+    function _fillObsSectionSelect(sel, current) {
+      const opts = sectionValues.slice();
+      if (current && !opts.some(v => v.toUpperCase() === String(current).toUpperCase())) opts.push(current);
+      sel.innerHTML = '';
+      sel.add(new Option('-- Seção --', ''));
+      opts.forEach(v => {
+        const o = new Option(v, v);
+        o.selected = String(current || '').toUpperCase() === v.toUpperCase();
+        sel.add(o);
+      });
+    }
+
+    function refreshObsSectionOptions() {
+      document.querySelectorAll('#obsRulesContainer .obs-rule-row').forEach(row => {
+        const sel = row.querySelector('.obs-section');
+        _fillObsSectionSelect(sel, sel.value);
+      });
+    }
+
+    function addObsRule(match, section, obs) {
+      const row = document.createElement('div');
+      row.className = 'obs-rule-row';
+
+      const m = document.createElement('input');
+      m.type = 'text'; m.className = 'obs-match'; m.placeholder = 'Trecho da descrição';
+      m.setAttribute('list', 'descDatalist'); m.value = match || '';
+      const sel = document.createElement('select');
+      sel.className = 'obs-section';
+      _fillObsSectionSelect(sel, section || '');
+      const t = document.createElement('input');
+      t.type = 'text'; t.className = 'obs-text'; t.placeholder = 'Observação'; t.value = obs || '';
+      const rm = document.createElement('button');
+      rm.type = 'button'; rm.textContent = '✕'; rm.title = 'Remover';
+      rm.onclick = () => { row.remove(); saveState(); };
+
+      [m, t].forEach(el => el.addEventListener('input', saveState));
+      sel.addEventListener('change', saveState);
+      row.append(m, rm, sel, t);   // grade: trecho + ✕ em cima; seção + observação embaixo
+      document.getElementById('obsRulesContainer').appendChild(row);
+      if (!match) m.focus();
+    }
+
+    // Guarda no mesmo texto de sempre ("TRECHO | SEÇÃO | OBS", uma por linha)
+    function getObsRulesText() {
+      const lines = [];
+      document.querySelectorAll('#obsRulesContainer .obs-rule-row').forEach(row => {
+        const clean = v => String(v || '').replace(/[|\r\n]+/g, ' ').trim();
+        const m = clean(row.querySelector('.obs-match').value);
+        const sct = clean(row.querySelector('.obs-section').value);
+        const o = clean(row.querySelector('.obs-text').value);
+        if (m || sct || o) lines.push(`${m} | ${sct} | ${o}`);
+      });
+      return lines.join('\n');
+    }
+
+    function renderObsRules(text) {
+      document.getElementById('obsRulesContainer').innerHTML = '';
+      String(text || '').split(/\r?\n/).forEach(line => {
+        const t = line.trim();
+        if (!t || t.startsWith('#')) return;
+        const parts = t.split('|').map(x => x.trim());
+        addObsRule(parts[0] || '', parts[1] || '', parts.slice(2).join(' | '));
+      });
+      obsRulesRendered = true;
+    }
+
+    // Coluna de seção mudou: filtros de exclusão nela passam a listar valores separados
+    function onSectionChange() {
+      saveState();
+      refreshData();   // inclui loadSectionValues
+    }
+
+    function onUnitsSheetChange() {
+      // Outra aba: as ligações antigas não valem mais
+      currentConfig[CONFIG_KEYS.UNITS_SHEET] = document.getElementById('unitsSheetSelect').value;
+      UNITS_COL_SELECTS.forEach(id => { currentConfig[formFields[id]] = ''; });
+      loadUnitsColumns();
+      saveState();
+    }
+
+    // =========================================================
     // 8. SALVAR/CARREGAR ESTADO
     // =========================================================
     let _saveStateTimer = null;
@@ -1664,7 +2148,7 @@
         .withFailureHandler(() => {
           checksDiv.innerHTML = '<span class="excl-loading">Erro ao carregar valores</span>';
         })
-        .getUniqueValuesForColumn(col, _getSourceSheet());
+        .getUniqueValuesForColumn(col, _getSourceSheet(), col === document.getElementById('sectionColSelect').value);
     }
 
     function addExclFilter(col, vals) {
@@ -1716,9 +2200,25 @@
       const settings = {};
       for (const [elementId, configKey] of Object.entries(formFields)) {
         const el = document.getElementById(elementId);
-        if (el) settings[configKey] = el.value;
+        if (!el) continue;
+        if (unitsColumnsPending && UNITS_COL_SELECTS.includes(elementId)) settings[configKey] = currentConfig[configKey] || '';
+        else settings[configKey] = el.value;
       }
       settings['Filtros de Exclusão'] = getExclFilters();
+      settings[CONFIG_KEYS.OBS_RULES] = obsRulesRendered ? getObsRulesText() : (currentConfig[CONFIG_KEYS.OBS_RULES] || '');
+      settings[COL_ORDER_FLAG] = true;
+      settings[CONFIG_KEYS.SECTION_ORDER] = sectionValues.length ? sectionValues.slice()
+        : (currentConfig[CONFIG_KEYS.SECTION_ORDER] || []);
+      if (kojoUi) {
+        settings[CONFIG_KEYS.KOJO_SEGMENTS] = kojoUi.get();
+        settings[CONFIG_KEYS.KOJO_PREFIX] = kojoUi.prefix();
+      } else {
+        settings[CONFIG_KEYS.KOJO_SEGMENTS] = currentConfig[CONFIG_KEYS.KOJO_SEGMENTS] || {};
+      }
+      // Nível sem coluna não tem ligação com a aba de unidades
+      [1, 2, 3].forEach(n => {
+        if (!settings[CONFIG_KEYS['GROUP_L' + n]]) settings[CONFIG_KEYS['UNITS_L' + n]] = '';
+      });
 
       const filterState = {};
       document.querySelectorAll('.group-level').forEach(panel => {

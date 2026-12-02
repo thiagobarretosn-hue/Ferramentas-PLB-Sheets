@@ -1,5 +1,10 @@
 /**
  * @fileoverview Request Generator — Gerador de Requisição de Materiais KOJO
+ * @version 1.3.0 - BOM KOJO = 6 segmentos (componente KojoSegments, escolha compartilhada
+ *                  com o BOM via KojoShared.gs) + sufixo digitado; cores pintadas sem
+ *                  banding (regerar a mesma aba dava conflito de banding); DESC com quebra
+ *                  de linha e largura no limite da A4 (BOM_CONFIG.PDF); proteção do
+ *                  cabeçalho não acumula mais a cada regeração
  * @version 1.2.0 - Autosave de config (sem botão Salvar); aba gerada com prefixo
  *                  "REQUEST-" e cor de aba amarela (#f1c232); Requisition #/Need By
  *                  saíram da sidebar (preenchidos depois, direto na aba);
@@ -37,7 +42,10 @@ const REQUEST_CONFIG = {
     { field: 'groupL2',  keywords: ['PHASE', 'FASE', 'SYSTEM'] },
     { field: 'groupL3',  keywords: ['ZONE', 'AREA', 'SECTION'] }
   ],
-  COL_WIDTHS: { A: 120, B: 80, C: 550, D: 100, E: 100, F: 100 }
+  COL_WIDTHS: { A: 120, B: 80, C: 550, D: 100, E: 100, F: 100 },   // legado (antes da V1.3)
+  // V1.3: cores iguais às do BOM com seções (cópia editada aprovada, 12/2026)
+  TABLE_HEADER_BG: '#b7b7b7',
+  ZEBRA_BG: '#f3f3f3'
 };
 
 // ============================================================================
@@ -183,7 +191,22 @@ function getRequestInitData() {
     } catch(e) {}
   }
 
-  return { allSheets: allSheets, allColumns: allColumns, config: config, autoMatch: autoMatch };
+  return {
+    allSheets: allSheets, allColumns: allColumns, config: config, autoMatch: autoMatch,
+    // V1.3: código KOJO por segmentos (tabelas + escolha compartilhada com o BOM)
+    kojoSegments: BOM_KOJO_SEGMENTS,
+    sharedKojo: getSharedKojoSegments()
+  };
+}
+
+/**
+ * V1.3: BOM KOJO completo = prefixo dos 6 segmentos + "." + sufixo digitado.
+ * Sem segmentos escolhidos (config antiga), o sufixo é o KOJO inteiro, como antes.
+ */
+function _req_fullKojo(settings) {
+  const seg = settings.kojoSegments && typeof settings.kojoSegments === 'object'
+    ? settings.kojoSegments : getSharedKojoSegments();
+  return bom_joinKojo(bom_buildKojoPrefix(seg), settings.kojoSuffix || '');
 }
 
 /**
@@ -256,7 +279,7 @@ function saveRequestConfig(config) {
 function _req_writeHeader(sheet, settings, combination, groupCols) {
   const tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
   const lastUpdate = Utilities.formatDate(new Date(), tz, 'MM/dd/yyyy');
-  const kojoFull = settings.kojoSuffix || '';
+  const kojoFull = _req_fullKojo(settings);
 
   const generatedFrom = groupCols
     .filter(Boolean)
@@ -311,17 +334,58 @@ function _req_writeData(sheet, rows, dataStartRow) {
   sheet.getRange(dataStartRow, 1, rows.length, 1).setFormulas(formulas);
 }
 
-function _req_formatSheet(sheet, dataRowCount) {
-  const colHeaderRow = REQUEST_CONFIG.COL_HEADER_ROW;
-  sheet.getRange(colHeaderRow, 1, dataRowCount + 1, 6)
-    .applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, true, false);
+/**
+ * V1.3: desfaz o que sobra da geração anterior na mesma aba. clear() não remove banding,
+ * mescla nem proteção: o banding novo dava conflito e a proteção acumulava.
+ */
+function _req_resetSheet(sheet) {
+  sheet.getBandings().forEach(function(b) { b.remove(); });
+  sheet.getRange(1, 1, sheet.getMaxRows(), sheet.getMaxColumns()).breakApart();
+  sheet.getProtections(SpreadsheetApp.ProtectionType.RANGE)
+    .filter(function(p) { return p.getDescription() === 'Header protegido'; })
+    .forEach(function(p) { try { p.remove(); } catch (e) { /* sem permissão */ } });
+}
 
-  sheet.setColumnWidth(1, REQUEST_CONFIG.COL_WIDTHS.A);
-  sheet.setColumnWidth(2, REQUEST_CONFIG.COL_WIDTHS.B);
-  sheet.setColumnWidth(3, REQUEST_CONFIG.COL_WIDTHS.C);
-  sheet.setColumnWidth(4, REQUEST_CONFIG.COL_WIDTHS.D);
-  sheet.setColumnWidth(5, REQUEST_CONFIG.COL_WIDTHS.E);
-  sheet.setColumnWidth(6, REQUEST_CONFIG.COL_WIDTHS.F);
+/**
+ * V1.3: tabela pintada (sem banding), DESC com quebra de linha e largura no limite da A4.
+ * Larguras das outras colunas pelo conteúdo da tabela, com teto baixo (rótulos longos
+ * quebram linha); a DESC (C) fica com o que sobra da largura útil da página
+ * (BOM_CONFIG.PDF) e é sempre a coluna mais larga.
+ * @param {Array<Array>} tableValues - cabeçalho + linhas, para medir as larguras
+ */
+function _req_formatSheet(sheet, dataRowCount, tableValues) {
+  const colHeaderRow = REQUEST_CONFIG.COL_HEADER_ROW;
+  const nRows = dataRowCount + 1;
+  const bgs = [];
+  for (let i = 0; i < nRows; i++) {
+    const color = i === 0 ? REQUEST_CONFIG.TABLE_HEADER_BG : (i % 2 === 1 ? REQUEST_CONFIG.ZEBRA_BG : null);
+    bgs.push([color, color, color, color, color, color]);
+  }
+  sheet.getRange(colHeaderRow, 1, nRows, 6).setBackgrounds(bgs);
+  sheet.getRange(colHeaderRow, 1, nRows, 6).setHorizontalAlignment('left');
+  const last = colHeaderRow + dataRowCount;
+  sheet.getRangeList([`A${colHeaderRow}:A${last}`, `E${colHeaderRow}:F${last}`]).setHorizontalAlignment('center');
+  if (dataRowCount > 0) sheet.getRange(colHeaderRow + 1, 3, dataRowCount, 1).setWrap(true);
+
+  // Rótulos longos quebram linha em vez de alargar a coluna: a DESC é sempre a maior
+  sheet.getRange(colHeaderRow, 1, 1, 6).setWrap(true);
+  sheet.getRange(1, 1, REQUEST_CONFIG.HEADER_ROWS, 1).setWrap(true);
+  sheet.getRange(1, 5, 1, 2).setWrap(true);
+
+  // Outras colunas pelo conteúdo da tabela, com teto. A DESC (C) fica com o resto da A4.
+  const CAP = { 1: 120, 2: 70, 4: 120, 5: 80, 6: 80 };   // A, B (UOM), D (UPC), E (QTY), F (ROUND UP)
+  const PX_PER_CHAR = 7.5, PAD = 16, MIN = 50;
+  const widths = {};
+  let others = 0;
+  Object.keys(CAP).forEach(function(k) {
+    const c = Number(k);
+    const chars = tableValues.reduce(function(m, r) { return Math.max(m, String(r[c - 1] ?? '').length); }, 0);
+    widths[c] = Math.min(CAP[c], Math.max(MIN, Math.ceil(chars * PX_PER_CHAR) + PAD));
+    others += widths[c];
+  });
+  Object.keys(widths).forEach(function(c) { sheet.setColumnWidth(Number(c), widths[c]); });
+  const maxOther = Math.max.apply(null, Object.keys(widths).map(function(c) { return widths[c]; }));
+  sheet.setColumnWidth(3, Math.max(maxOther + 20, BOM_CONFIG.PDF.DESC_MIN_PX, BOM_CONFIG.PDF.PAGE_WIDTH_PX - others));
 }
 
 // ============================================================================
@@ -401,8 +465,8 @@ function processRequestCore(combination, settings) {
       row.roundUp = _req_applyRoundingRule(row.desc, rules);
     });
 
-    // 5. Create or clear target sheet — nome sempre com prefixo "REQUEST-"
-    const baseName = String(settings.kojoSuffix || 'Request').trim();
+    // 5. Create or clear target sheet — nome sempre com prefixo "REQUEST-" + KOJO completo
+    const baseName = String(_req_fullKojo(settings) || 'Request').trim();
     const prefixed = new RegExp('^' + REQUEST_CONFIG.SHEET_PREFIX, 'i').test(baseName)
       ? baseName
       : REQUEST_CONFIG.SHEET_PREFIX + baseName;
@@ -410,6 +474,7 @@ function processRequestCore(combination, settings) {
     let targetSheet = ss.getSheetByName(sheetName);
     if (targetSheet) {
       targetSheet.clear();
+      _req_resetSheet(targetSheet);
     } else {
       targetSheet = ss.insertSheet(sheetName);
     }
@@ -428,7 +493,9 @@ function processRequestCore(combination, settings) {
     _req_writeData(targetSheet, rows, REQUEST_CONFIG.DATA_START_ROW);
 
     // 9. Format
-    _req_formatSheet(targetSheet, rows.length);
+    const tableValues = [['QTY (ROUND UP)', 'UOM', 'DESC', 'UPC', 'QTY', 'ROUND UP']]
+      .concat(rows.map(function(r) { return ['', r.uom, r.desc, r.upc, r.qty, r.roundUp]; }));
+    _req_formatSheet(targetSheet, rows.length, tableValues);
 
     // 10. Protect header
     try {
@@ -436,7 +503,7 @@ function processRequestCore(combination, settings) {
       prot.setDescription('Header protegido').removeEditors(prot.getEditors());
     } catch (e) { /* no permission in some contexts */ }
 
-    return { success: true, count: rows.length };
+    return { success: true, count: rows.length, sheetName: sheetName };
 
   } catch (e) {
     console.error('[processRequestCore]', e.message, e.stack);

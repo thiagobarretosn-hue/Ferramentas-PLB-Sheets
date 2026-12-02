@@ -1,0 +1,135 @@
+<!-- Componente: código KOJO em 6 segmentos (OBRA.TRADE.TASK.ORIGIN.BUILDING.LOCATION).
+     Incluído pelo BomSidebar e pelo RequestSidebar com <?!= include('KojoSegments'); ?>.
+     Regra igual à de BomLogic.gs (bom_cleanKojoCode / bom_buildKojoPrefix / bom_parseKojoPrefix),
+     repetida aqui porque a sidebar não enxerga o .gs; o servidor recalcula ao gerar.
+     A escolha é COMPARTILHADA entre BOM e Request (KojoShared.gs, DocumentProperties). -->
+<style>
+  .kojo-seg-row { display:grid; grid-template-columns: 62px minmax(90px, 1fr) auto; gap:4px; align-items:center; margin-bottom:3px; }
+  .kojo-seg-label { font-size:11px; font-weight:600; color:#7f8c8d; }
+  .kojo-seg-row select { min-width:0; font-size:11px; margin:0; }
+  .kojo-seg-other { width:58px; font-size:11px; padding:3px; text-transform:uppercase; margin:0; }
+  .kojo-prefix-preview { font-family: Consolas, monospace; font-size:11px; margin-top:4px; color:#2471a3; word-break: break-all; }
+</style>
+<script>
+  var KojoSegments = (function() {
+    var OTHER = '__OUTRO__';
+
+    function clean(c) {
+      return String(c === null || c === undefined ? '' : c).toUpperCase().replace(/\s+/g, '')
+        .replace(/\.{2,}/g, '.').replace(/^\.+|\.+$/g, '');
+    }
+
+    function buildPrefix(tables, codes) {
+      return tables.map(function(seg) { return clean((codes || {})[seg.key]); })
+        .filter(function(v) { return v !== ''; }).join('.');
+    }
+
+    // Prefixo antigo (texto livre) → códigos pela posição: 1º pedaço = OBRA, 2º = TRADE…
+    function parsePrefix(tables, prefix) {
+      var parts = String(prefix || '').split('.').map(clean).filter(function(p) { return p !== ''; });
+      var out = {};
+      // Pedaços além do 6º vão juntos no último segmento: o prefixo montado sai igual ao antigo
+      tables.forEach(function(seg, i) {
+        var v = i === tables.length - 1 ? parts.slice(i).join('.') : parts[i];
+        if (v !== undefined && v !== '') out[seg.key] = v;
+      });
+      return out;
+    }
+
+    function hasAny(codes) {
+      return !!codes && typeof codes === 'object' && Object.keys(codes).some(function(k) { return clean(codes[k]); });
+    }
+
+    /**
+     * @param {Object} o
+     * @param {HTMLElement} o.container - onde vão os 6 seletores
+     * @param {HTMLElement} [o.preview] - linha "Prefixo: ..."
+     * @param {Array} o.tables - BOM_KOJO_SEGMENTS
+     * @param {Object} o.codes - escolha inicial { OBRA: 'MTN', ... }
+     * @param {function(string, Object)} [o.onChange] - (prefixo, códigos) a cada mudança
+     * @param {string} [o.previewSuffix] - texto depois do prefixo na prévia (ex.: '<sufixo>')
+     */
+    function mount(o) {
+      var tables = o.tables || [];
+      var timer = null;
+
+      function get() {
+        var out = {};
+        o.container.querySelectorAll('.kojo-seg-row').forEach(function(row) {
+          var sel = row.querySelector('select');
+          var v = sel.value === OTHER ? row.querySelector('.kojo-seg-other').value : sel.value;
+          var c = clean(v);
+          if (c) out[row.dataset.seg] = c;
+        });
+        return out;
+      }
+
+      function changed(skipSave) {
+        var codes = get();
+        var prefix = buildPrefix(tables, codes);
+        if (o.preview) {
+          o.preview.textContent = prefix
+            ? 'Prefixo: ' + prefix + (o.previewSuffix ? '  →  ' + prefix + '.' + o.previewSuffix : '')
+            : 'Prefixo vazio: o KOJO será só o sufixo.';
+        }
+        if (skipSave === true) return;
+        // Grava a escolha compartilhada (BOM e Request leem a mesma)
+        clearTimeout(timer);
+        timer = setTimeout(function() {
+          google.script.run.withFailureHandler(function() {}).saveSharedKojoSegments(codes);
+        }, 700);
+        if (o.onChange) o.onChange(prefix, codes);
+      }
+
+      function render(codes) {
+        o.container.innerHTML = '';
+        tables.forEach(function(seg) {
+          var code = clean((codes || {})[seg.key]);
+          var row = document.createElement('div');
+          row.className = 'kojo-seg-row';
+          row.dataset.seg = seg.key;
+
+          var lbl = document.createElement('span');
+          lbl.className = 'kojo-seg-label';
+          lbl.textContent = seg.label;
+
+          var sel = document.createElement('select');
+          sel.add(new Option('— (fora do código)', ''));
+          seg.items.forEach(function(it) { sel.add(new Option(it[0] + ' (' + it[1] + ')', it[1])); });
+          sel.add(new Option('Outro…', OTHER));
+
+          var other = document.createElement('input');
+          other.type = 'text';
+          other.className = 'kojo-seg-other';
+          other.placeholder = 'Código';
+
+          var inTable = seg.items.some(function(it) { return it[1] === code; });
+          if (!code) sel.value = '';
+          else if (inTable) sel.value = code;
+          else { sel.value = OTHER; other.value = code; }
+          other.style.display = sel.value === OTHER ? '' : 'none';
+
+          sel.addEventListener('change', function() {
+            other.style.display = sel.value === OTHER ? '' : 'none';
+            if (sel.value === OTHER) other.focus();
+            changed();
+          });
+          other.addEventListener('input', function() { changed(); });
+          row.appendChild(lbl); row.appendChild(sel); row.appendChild(other);
+          o.container.appendChild(row);
+        });
+        changed(true);
+      }
+
+      render(o.codes);
+      return {
+        get: get,
+        prefix: function() { return buildPrefix(tables, get()); },
+        task: function() { return get().TASK || ''; },
+        set: function(codes) { render(codes); }
+      };
+    }
+
+    return { mount: mount, clean: clean, buildPrefix: buildPrefix, parsePrefix: parsePrefix, hasAny: hasAny };
+  })();
+</script>

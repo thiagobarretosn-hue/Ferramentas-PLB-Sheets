@@ -3,6 +3,7 @@
 <head>
   <base target="_top">
   <?!= include('SharedStyles'); ?>
+  <?!= include('KojoSegments'); ?>
   <style>
     /* Estilos específicos do Request (base vem de SharedStyles) */
     .preview { background: #eaf4fb; border: 1px solid #aed6f1; padding: 5px 8px; border-radius: 3px; font-size: 11px; color: #2471a3; margin-top: 4px; }
@@ -63,8 +64,11 @@
   <label>REQUEST (descrição)</label>
   <input type="text" id="inp-request" placeholder="ex: RISERS 6th Floor" />
 
-  <label>BOM KOJO <span style="color:#95a5a6">(nome da aba = REQUEST-&lt;BOM KOJO&gt;)</span></label>
-  <input type="text" id="inp-kojo-suffix" placeholder="ex: VBS.PLB.RGH.JS.0.RSR.F2" />
+  <label>BOM KOJO <span style="color:#95a5a6">(mesmos segmentos do Gerador de BOM)</span></label>
+  <div id="kojo-segments"></div>
+  <label>Sufixo do KOJO</label>
+  <input type="text" id="inp-kojo-suffix" placeholder="ex: RSR.F2" />
+  <div class="kojo-prefix-preview" id="kojo-full-preview"></div>
 
   <label>ENG.</label>
   <input type="text" id="inp-engineer" />
@@ -111,6 +115,7 @@
      STATE
   ============================================================ */
   var state = { config: {}, allSheets: [], allColumns: [] };
+  var kojoUi = null;   // componente KojoSegments (escolha compartilhada com o BOM)
 
   var CONFIG_SELECT_IDS = [
     'sel-source-sheet', 'sel-col-desc', 'sel-col-upc', 'sel-col-uom', 'sel-col-qty',
@@ -143,6 +148,7 @@
     HEADER_INPUT_IDS.forEach(function(id) {
       document.getElementById(id).addEventListener('input', function() { scheduleAutosave(); });
     });
+    document.getElementById('inp-kojo-suffix').addEventListener('input', function() { updateKojoPreview(); });
     // Regras: delegação (linhas são dinâmicas)
     document.getElementById('rules-body').addEventListener('input', function() { scheduleAutosave(); });
   }
@@ -162,8 +168,10 @@
     }
 
     populateColumnDropdowns(state.allColumns, configForCols);
+    mountKojo(data);
     populateHeaderFields(state.config);
     populateRulesTable(state.config.roundingRules);
+    updateKojoPreview();
 
     if (state.config.groupL1 && state.config.sourceSheet) {
       loadGroupSelectors(state.config);
@@ -212,6 +220,41 @@
         sel.appendChild(opt);
       });
     });
+  }
+
+  // V1.3: 6 segmentos (componente compartilhado com o BOM) + sufixo digitado
+  function mountKojo(data) {
+    var tables = data.kojoSegments || [];
+    var codes = data.sharedKojo || {};
+    kojoUi = KojoSegments.mount({
+      container: document.getElementById('kojo-segments'),
+      tables: tables,
+      codes: codes,
+      onChange: function() { updateKojoPreview(); scheduleAutosave(); }
+    });
+    // Config antiga: o campo tinha o KOJO inteiro. Se ele começa com o prefixo dos
+    // segmentos, fica só o resto como sufixo.
+    var prefix = kojoUi.prefix();
+    var old = String(state.config.kojoSuffix || '');
+    if (prefix && old.toUpperCase().indexOf(prefix.toUpperCase() + '.') === 0) {
+      state.config.kojoSuffix = old.slice(prefix.length + 1);
+    } else if (prefix && old.split('.').length >= 5) {
+      // Parece um KOJO inteiro de antes, com outros segmentos: avisa em vez de duplicar
+      showStatus('⚠️ O BOM KOJO salvo (' + old + ') não começa com os segmentos escolhidos. Revise o sufixo.', 'err');
+    }
+  }
+
+  function fullKojo() {
+    var prefix = kojoUi ? kojoUi.prefix() : '';
+    var suffix = document.getElementById('inp-kojo-suffix').value.trim().replace(/^\.+/, '');
+    return prefix ? (suffix ? prefix + '.' + suffix : prefix) : suffix;
+  }
+
+  function updateKojoPreview() {
+    var full = fullKojo();
+    document.getElementById('kojo-full-preview').textContent = full
+      ? 'BOM KOJO: ' + full + '  →  aba REQUEST-' + full
+      : 'Escolha os segmentos e/ou digite o sufixo.';
   }
 
   function populateHeaderFields(config) {
@@ -311,6 +354,7 @@
       version:        document.getElementById('inp-version').value,
       request:        document.getElementById('inp-request').value,
       kojoSuffix:     document.getElementById('inp-kojo-suffix').value.trim(),
+      kojoSegments:   kojoUi ? kojoUi.get() : {},
       roundingRules:  collectRules(),
       lastGroupVals:  collectCurrentGroupVals()
     };
@@ -427,8 +471,8 @@
       return showStatus('⚠️ Selecione a Aba Fonte antes de gerar.', 'err');
     if (groups.length > 0 && vals.some(function(v) { return v.length === 0; }))
       return showStatus('⚠️ Selecione pelo menos um valor para cada nível de grupo.', 'err');
-    if (!config.kojoSuffix)
-      return showStatus('⚠️ Informe o BOM KOJO.', 'err');
+    if (!fullKojo())
+      return showStatus('⚠️ Escolha os segmentos do KOJO e/ou informe o sufixo.', 'err');
 
     var label = vals.map(function(v) { return v.join(', '); }).join(' | ');
     var combination = { parts: vals, label: label };
@@ -441,7 +485,7 @@
       .then(function(result) {
         btn.disabled = false;
         if (result.success) {
-          showStatus('✅ Request gerado com ' + result.count + ' itens! (aba REQUEST-' + config.kojoSuffix + ')', 'ok');
+          showStatus('✅ Request gerado com ' + result.count + ' itens! (aba ' + (result.sheetName || 'REQUEST-' + fullKojo()) + ')', 'ok');
           runGS('saveRequestConfig', config).catch(function() {});
         } else {
           showStatus('❌ ' + result.message, 'err');
