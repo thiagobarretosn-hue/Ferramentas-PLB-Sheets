@@ -74,6 +74,8 @@ Ferramentas-PLB-Sheets/
 ├── BomLogic.gs            + BomLogic.test.js         # BOM: lógica pura (seções, obs, unidades, KOJO) — testes Node
 ├── KojoShared.gs          + KojoSegments.html        # Código KOJO 6 segmentos: persistência + componente (BOM e Request)
 ├── Request.gs             + RequestSidebar.html      # Gerador de Request KOJO
+├── RequestAdv.gs          + RequestAdvDialog.html    # Request Avançado: lote por andar (diálogo largo)
+├── RequestAdvLogic.gs     + RequestAdvLogic.test.js  # Request Avançado: lógica pura (vínculo UNITS, filtro, divisão) — testes Node
 ├── SheetManager.gs        + SheetManagerSidebar.html      # Gerenciador de Abas
 ├── ColorConfig.gs         + color-config-sidebar.html# Cores por grupo
 ├── SuperBusca.gs          + SuperBuscaSidebar.html   # Busca de materiais
@@ -390,6 +392,7 @@ Fonte da verdade: `Menu.gs → onOpen()`. Ferramentas ativas:
 |------------|---------|-------------|--------|
 | 📊 Gerador de BOM | `BOM.gs` | `openBomSidebar()` | DocumentProperties `BOM_SETTINGS_V3` |
 | 📋 Gerador de Request | `Request.gs` | `openRequestSidebar()` | DocumentProperties `REQUEST_SETTINGS_V1` |
+| 📋 Request Avançado | `RequestAdv.gs` | `openRequestAdvanced()` | DocumentProperties `REQUEST_ADV_SETTINGS_V1` |
 | 📑 Gerenciador de Abas | `SheetManager.gs` | `showSheetManager()` | — |
 | 🎨 Cores das Abas | `ColorConfig.gs` | `openColorConfig()` | DocumentProperties `SHEET_COLOR_CONFIGS` |
 | 🔍 Super Busca | `SuperBusca.gs` | `abrirSuperBuscaSidebar()` | AppConfig + UserProperties |

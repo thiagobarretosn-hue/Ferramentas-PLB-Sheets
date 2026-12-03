@@ -14,6 +14,7 @@ function onOpen() {
 
   add('BOM', '📊 Gerador de BOM', 'openBomSidebar');
   add('REQUEST', '📋 Gerador de Request', 'openRequestSidebar');
+  add('REQUEST', '📋 Request Avançado (lote por andar)', 'openRequestAdvanced');
   sep();
   add('SHEET_MANAGER', '📑 Gerenciador de Abas', 'showSheetManager');
   add('CORES', '🎨 Cores das linhas', 'openColorConfig');

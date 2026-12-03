@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('SharedStyles'); ?>
+  <?!= include('KojoSegments'); ?>
+  <style>
+    body { margin: 0; }
+    .wrap { display: grid; grid-template-columns: 360px 1fr; gap: 10px; height: 708px; padding: 8px; box-sizing: border-box; }
+    .left { overflow-y: auto; padding-right: 4px; }
+    .right { display: flex; flex-direction: column; min-width: 0; }
+    .box { background: #fff; border: 1px solid var(--plb-border); border-radius: 4px; padding: 8px; margin-bottom: 8px; }
+    .box h3 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--plb-dark); }
+    .hint { font-size: 10.5px; color: var(--plb-grey); margin: 2px 0 6px; }
+    label { display: block; font-size: 11px; font-weight: 600; color: #555; margin: 5px 0 2px; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .link-row { display: grid; grid-template-columns: 1fr 14px 1fr; gap: 4px; align-items: center; margin-bottom: 4px; }
+    .link-row span { text-align: center; color: var(--plb-grey); }
+    .vals { max-height: 120px; overflow-y: auto; border: 1px solid #eee; padding: 4px; }
+    .vals label { display: flex; align-items: center; font-weight: normal; margin: 1px 0; }
+    .vals input { width: auto; margin: 0 5px 0 0; }
+    .toolbar { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+    .toolbar .btn { padding: 6px 10px; }
+    .tpl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .tokens { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+    .tokens button { font-size: 10.5px; padding: 2px 6px; border: 1px solid var(--plb-border); background: #fff; border-radius: 3px; cursor: pointer; }
+    .tablebox { flex: 1; overflow: auto; border: 1px solid var(--plb-border); background: #fff; }
+    table { border-collapse: collapse; width: 100%; font-size: 11.5px; }
+    th { position: sticky; top: 0; background: #ecf0f1; text-align: left; padding: 5px; border-bottom: 1px solid var(--plb-border); }
+    td { padding: 3px 5px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+    td input[type=text] { margin: 0; }
+    td.num { text-align: center; }
+    td.kojo { font-family: Consolas, monospace; font-size: 11px; color: #2471a3; white-space: nowrap; }
+    tr.row-selected td { background: #dbe7ff !important; }
+    tr[data-div] { cursor: default; }
+    .warn { color: #b9770e; font-size: 11px; margin-top: 4px; }
+    .out { display: flex; gap: 10px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+    .out label { display: inline-flex; align-items: center; margin: 0; font-weight: normal; }
+    .out input[type=radio] { width: auto; margin: 0 4px 0 0; }
+    #status { font-size: 12px; min-height: 16px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <!-- ================= CONFIG ================= -->
+  <div class="left">
+    <div class="box">
+      <h3>1. Itens</h3>
+      <label>Aba de itens</label><select id="sourceSheet"></select>
+      <div class="row2">
+        <div><label>DESC</label><select id="colDesc"></select></div>
+        <div><label>UPC</label><select id="colUpc"></select></div>
+        <div><label>UOM</label><select id="colUom"></select></div>
+        <div><label>QTD por unidade</label><select id="colQty"></select></div>
+      </div>
+      <div class="hint">Quantidade no andar = QTD por unidade × unidades daquele tipo no andar.</div>
+    </div>
+
+    <div class="box">
+      <h3>2. Vínculo com as unidades</h3>
+      <label>Aba de unidades</label><select id="unitsSheet"></select>
+      <label>ID da unidade</label><select id="unitsId"></select>
+      <label>Itens ↔ Unidades</label>
+      <div class="link-row"><select id="linkSrc0"></select><span>↔</span><select id="linkUnits0"></select></div>
+      <div class="link-row"><select id="linkSrc1"></select><span>↔</span><select id="linkUnits1"></select></div>
+      <div class="hint">Detectado pelos valores (TYPE ↔ UNIT TYPE, STAGE ↔ STAGE).</div>
+      <label>Dividir por (coluna das unidades)</label><select id="splitCol"></select>
+    </div>
+
+    <div class="box">
+      <h3>3. Filtro de itens</h3>
+      <label>Coluna</label><select id="filterCol"></select>
+      <div class="vals" id="filterVals"></div>
+      <label>Texto na descrição <span style="font-weight:normal;color:#999">(vírgula = ou)</span></label>
+      <input type="text" id="filterText" placeholder="ex.: WATER HEATER">
+      <div class="hint">Coluna e texto juntos: o item precisa passar nos dois.</div>
+    </div>
+
+    <div class="box">
+      <h3>4. Cabeçalho</h3>
+      <div class="row2">
+        <div><label>PROJECT</label><input type="text" id="project"></div>
+        <div><label>ENG.</label><input type="text" id="engineer"></div>
+        <div><label>VERSION</label><input type="text" id="version"></div>
+        <div><label>Requisition #</label><input type="text" id="requisitionNum"></div>
+        <div><label>Need By</label><input type="text" id="needBy"></div>
+      </div>
+      <label>BOM KOJO <span style="font-weight:normal;color:#999">(mesmos segmentos do BOM e do Request)</span></label>
+      <div id="kojoSegments"></div>
+      <div class="kojo-prefix-preview" id="kojoPreview"></div>
+    </div>
+  </div>
+
+  <!-- ================= PRÉVIA ================= -->
+  <div class="right">
+    <div class="toolbar">
+      <button class="btn btn-secondary" id="btnPreview">🔄 Atualizar prévia</button>
+      <div id="status"></div>
+    </div>
+
+    <div class="box" style="margin-bottom:6px">
+      <div class="tpl">
+        <div><label>Modelo do REQUEST</label><input type="text" id="tplRequest" placeholder="ex.: WATER HEATERS - FLOOR {DIV}"></div>
+        <div><label>Modelo do sufixo KOJO</label><input type="text" id="tplSuffix" placeholder="ex.: F{DIV}"></div>
+      </div>
+      <div class="tokens" id="tokens"></div>
+      <div class="toolbar" style="margin:0">
+        <button class="btn btn-secondary" id="btnApply">Aplicar aos marcados</button>
+        <span class="hint" style="margin:0">Clique na linha seleciona (Ctrl = vários, Shift = intervalo). Separador de {UNITS}:</span>
+        <input type="text" id="listSep" style="width:40px" value="-">
+      </div>
+    </div>
+
+    <div class="tablebox">
+      <table>
+        <thead><tr>
+          <th style="width:22px"><input type="checkbox" id="checkAll" checked title="Marcar/desmarcar todas"></th>
+          <th id="thDiv" style="width:70px">DIVISÃO</th>
+          <th style="width:48px">UNID.</th>
+          <th style="width:44px">ITENS</th>
+          <th>REQUEST</th>
+          <th style="width:150px">SUFIXO KOJO</th>
+          <th style="width:220px">BOM KOJO</th>
+        </tr></thead>
+        <tbody id="prevBody"><tr><td colspan="7" class="hint">Configure à esquerda e clique em Atualizar prévia.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="warn" id="warn"></div>
+
+    <div class="out">
+      <b style="font-size:12px">Saída:</b>
+      <label><input type="radio" name="outputMode" value="one" checked> Uma aba com um bloco por divisão</label>
+      <input type="text" id="batchSheetName" style="width:230px" placeholder="nome da aba (ex.: WATER HEATERS)">
+      <label><input type="radio" name="outputMode" value="many"> Uma aba por divisão (REQUEST-&lt;KOJO&gt;)</label>
+      <button class="btn btn-primary" id="btnGenerate" style="width:auto;margin:0 0 0 auto;padding:8px 18px">📋 Gerar requests</button>
+    </div>
+  </div>
+</div>
+
+<?!= include('SharedScripts'); ?>
+<script>
+  var $ = function(id) { return document.getElementById(id); };
+  var cfg = {};
+  var kojoUi = null;
+  var splitHeader = '';
+  var blocks = [];          // prévia atual
+  var edits = {};           // div -> {request, suffix} editados à mão
+  var lastRow = null, lastCheck = null;
+  var loading = true;
+
+  // ---------------- util ----------------
+  function setStatus(msg, kind) {
+    var el = $('status');
+    el.textContent = msg || '';
+    el.className = kind === 'err' ? 'status-err' : kind === 'ok' ? 'status-ok' : 'loading';
+  }
+  function fill(sel, labels, value, emptyLabel) {
+    var el = $(sel);
+    el.innerHTML = '';
+    if (emptyLabel !== undefined) el.add(new Option(emptyLabel, ''));
+    labels.forEach(function(l) { el.add(new Option(l, l)); });
+    el.value = labels.indexOf(value) >= 0 ? value : (emptyLabel !== undefined ? '' : (labels[0] || ''));
+  }
+  function pick(saved, auto, labels) { return labels.indexOf(saved) >= 0 ? saved : (auto || ''); }
+  function headerOf(label) { return String(label || '').replace(/^[A-Z]+\s*-\s*/, '').trim().toUpperCase(); }
+  function tokenName() { return headerOf($('splitCol').value).replace(/[^A-Z0-9_]/g, ''); }
+
+  // mesma regra de reqadv_applyTemplate (RequestAdvLogic.gs)
+  function applyTpl(tpl, v, sep) {
+    var header = tokenName();
+    return String(tpl || '').replace(/\{([A-Za-z0-9_]+)\}/g, function(all, name) {
+      var t = name.toUpperCase();
+      if (t === 'DIV' || (header && t === header)) return v.div;
+      if (t === 'UNITS') return v.units.join(sep);
+      if (t === 'COUNT') return String(v.units.length);
+      if (t === 'ITEMS') return String(v.items);
+      if (t === 'N') return String(v.n);
+      return all;
+    });
+  }
+
+  function collect() {
+    var mode = document.querySelector('input[name=outputMode]:checked');
+    var vals = Array.prototype.map.call(document.querySelectorAll('#filterVals input:checked'), function(c) { return c.value; });
+    return {
+      sourceSheet: $('sourceSheet').value, colDesc: $('colDesc').value, colUpc: $('colUpc').value,
+      colUom: $('colUom').value, colQty: $('colQty').value,
+      linkSrc: [$('linkSrc0').value, $('linkSrc1').value], unitsSheet: $('unitsSheet').value,
+      unitsId: $('unitsId').value, linkUnits: [$('linkUnits0').value, $('linkUnits1').value], splitCol: $('splitCol').value,
+      filterCol: $('filterCol').value, filterValues: vals, filterText: $('filterText').value,
+      project: $('project').value, engineer: $('engineer').value, version: $('version').value,
+      requisitionNum: $('requisitionNum').value, needBy: $('needBy').value,
+      tplRequest: $('tplRequest').value, tplSuffix: $('tplSuffix').value, listSep: $('listSep').value,
+      outputMode: mode ? mode.value : 'one', batchSheetName: $('batchSheetName').value,
+      kojoSegments: kojoUi ? kojoUi.get() : {}
+    };
+  }
+  var autosave = debounce(function() {
+    if (loading) return;
+    google.script.run.withFailureHandler(function() {}).saveRequestAdvConfig(collect());
+  }, 800);
+
+  // ---------------- colunas ----------------
+  function loadSource(useSaved) {
+    var sheet = $('sourceSheet').value;
+    return runGS('getRequestAdvSourceColumns', sheet).then(function(r) {
+      var c = r.columns, a = r.auto;
+      ['colDesc', 'colUpc', 'colUom', 'colQty'].forEach(function(k) { fill(k, c, useSaved ? pick(cfg[k], a[k], c) : a[k]); });
+      [0, 1].forEach(function(i) {
+        fill('linkSrc' + i, c, useSaved ? pick((cfg.linkSrc || [])[i], a.linkSrc[i], c) : a.linkSrc[i], '— nenhuma');
+      });
+      fill('filterCol', c, useSaved ? (c.indexOf(cfg.filterCol) >= 0 ? cfg.filterCol : '') : a.filterCol, '— sem filtro por coluna');
+      return loadFilterValues(useSaved);
+    });
+  }
+
+  function loadUnits(useSaved) {
+    var linkSrc = [$('linkSrc0').value, $('linkSrc1').value];
+    return runGS('getRequestAdvUnitsColumns', $('unitsSheet').value, $('sourceSheet').value, linkSrc).then(function(r) {
+      var c = r.columns, a = r.auto;
+      fill('unitsId', c, useSaved ? pick(cfg.unitsId, a.unitsId, c) : a.unitsId);
+      [0, 1].forEach(function(i) {
+        var saved = useSaved ? (cfg.linkUnits || [])[i] : '';
+        fill('linkUnits' + i, c, linkSrc[i] ? pick(saved, a.linkUnits[i], c) : '', '— nenhuma');
+      });
+      fill('splitCol', c, useSaved ? pick(cfg.splitCol, a.splitCol, c) : a.splitCol, '— escolha');
+      renderTokens();
+    });
+  }
+
+  function loadFilterValues(useSaved) {
+    var box = $('filterVals');
+    var col = $('filterCol').value;
+    box.innerHTML = '';
+    box.style.display = col ? '' : 'none';
+    if (!col) return Promise.resolve();
+    var checked = {};
+    (useSaved ? (cfg.filterValues || []) : []).forEach(function(v) { checked[String(v).toUpperCase()] = true; });
+    return runGS('getRequestAdvColumnValues', $('sourceSheet').value, col).then(function(vals) {
+      vals.forEach(function(v) {
+        var lb = document.createElement('label');
+        var cb = document.createElement('input');
+        cb.type = 'checkbox'; cb.value = v; cb.checked = !!checked[String(v).toUpperCase()];
+        cb.addEventListener('change', autosave);
+        lb.appendChild(cb); lb.appendChild(document.createTextNode(v));
+        box.appendChild(lb);
+      });
+      if (!vals.length) box.innerHTML = '<span class="hint">Coluna vazia.</span>';
+    });
+  }
+
+  function renderTokens() {
+    var t = tokenName();
+    var list = ['{DIV}'].concat(t && t !== 'DIV' ? ['{' + t + '}'] : []).concat(['{UNITS}', '{COUNT}', '{ITEMS}', '{N}']);
+    $('tokens').innerHTML = '';
+    list.forEach(function(tok) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = tok;
+      b.title = 'Inserir no último modelo usado';
+      b.addEventListener('mousedown', function(e) { e.preventDefault(); insertToken(tok); });
+      $('tokens').appendChild(b);
+    });
+    $('thDiv').textContent = headerOf($('splitCol').value) || 'DIVISÃO';
+  }
+  var lastTplInput = 'tplRequest';
+  function insertToken(tok) {
+    var el = $(lastTplInput);
+    var s = el.selectionStart == null ? el.value.length : el.selectionStart;
+    var e = el.selectionEnd == null ? el.value.length : el.selectionEnd;
+    el.value = el.value.slice(0, s) + tok + el.value.slice(e);
+    el.focus(); el.selectionStart = el.selectionEnd = s + tok.length;
+    autosave();
+  }
+
+  // ---------------- prévia ----------------
+  function preview() {
+    setStatus('Calculando…');
+    return runGS('previewRequestAdv', collect()).then(function(r) {
+      if (!r.success) { setStatus('⚠️ ' + r.message, 'err'); return; }
+      splitHeader = r.splitHeader;
+      blocks = r.blocks;
+      renderTable();
+      var warn = [];
+      if (!r.matched) warn.push('Nenhum item passou no filtro.');
+      if (r.unlinked.length) warn.push('Itens de tipos sem unidade na aba de unidades (ficaram fora): ' + r.unlinked.join('; '));
+      $('warn').textContent = warn.join('  ');
+      setStatus(blocks.length + ' divisão(ões) com itens.', 'ok');
+    }).catch(function(e) { setStatus('⚠️ ' + (e.message || e), 'err'); });
+  }
+
+  function defaultsFor(b, i) {
+    var sep = $('listSep').value;
+    var v = { div: b.div, units: b.units, items: b.items, n: i + 1 };
+    return {
+      request: $('tplRequest').value ? applyTpl($('tplRequest').value, v, sep) : (splitHeader + ' ' + b.div),
+      suffix: $('tplSuffix').value ? applyTpl($('tplSuffix').value, v, sep) : ''
+    };
+  }
+
+  function fullKojo(suffix) {
+    var p = kojoUi ? kojoUi.prefix() : '';
+    var s = String(suffix || '').trim().replace(/^\.+/, '');
+    return p ? (s ? p + '.' + s : p) : s;
+  }
+
+  function renderTable() {
+    var tb = $('prevBody');
+    tb.innerHTML = '';
+    lastRow = null; lastCheck = null;
+    if (!blocks.length) {
+      tb.innerHTML = '<tr><td colspan="7" class="hint">Nenhuma divisão com itens para este filtro.</td></tr>';
+      return;
+    }
+    blocks.forEach(function(b, i) {
+      var d = edits[b.div] || defaultsFor(b, i);
+      var tr = document.createElement('tr');
+      tr.dataset.div = b.div;
+      tr.innerHTML = '<td><input type="checkbox" class="chk" checked></td>' +
+        '<td><b>' + escHtml(b.div) + '</b></td>' +
+        '<td class="num" title="' + escHtml(b.units.join(', ')) + '">' + b.units.length + '</td>' +
+        '<td class="num">' + b.items + '</td>' +
+        '<td><input type="text" class="req"></td>' +
+        '<td><input type="text" class="suf"></td>' +
+        '<td class="kojo"></td>';
+      tr.querySelector('.req').value = d.request;
+      tr.querySelector('.suf').value = d.suffix;
+      tr.querySelector('.kojo').textContent = fullKojo(d.suffix);
+      tr.querySelector('.req').addEventListener('input', function() { remember(tr); });
+      tr.querySelector('.suf').addEventListener('input', function() { remember(tr); tr.querySelector('.kojo').textContent = fullKojo(this.value); });
+      tr.querySelector('.chk').addEventListener('click', function(e) { onCheckClick(e, this); });
+      tr.addEventListener('click', function(e) { onRowClick(e, tr); });
+      tb.appendChild(tr);
+    });
+    updateApplyLabel();
+  }
+
+  function remember(tr) {
+    edits[tr.dataset.div] = { request: tr.querySelector('.req').value, suffix: tr.querySelector('.suf').value };
+  }
+
+  function rows() { return Array.prototype.slice.call(document.querySelectorAll('#prevBody tr[data-div]')); }
+
+  function onRowClick(e, tr) {
+    if (e.target.closest('input, button')) return;
+    var all = rows();
+    if (e.shiftKey && lastRow && all.indexOf(lastRow) >= 0) {
+      var a = all.indexOf(lastRow), b = all.indexOf(tr);
+      if (!(e.ctrlKey || e.metaKey)) all.forEach(function(r) { r.classList.remove('row-selected'); });
+      all.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(function(r) { r.classList.add('row-selected'); });
+    } else if (e.ctrlKey || e.metaKey) {
+      tr.classList.toggle('row-selected'); lastRow = tr;
+    } else {
+      var only = tr.classList.contains('row-selected') && all.filter(function(r) { return r.classList.contains('row-selected'); }).length === 1;
+      all.forEach(function(r) { r.classList.remove('row-selected'); });
+      if (!only) tr.classList.add('row-selected');
+      lastRow = tr;
+    }
+    if (window.getSelection) window.getSelection().removeAllRanges();
+    updateApplyLabel();
+  }
+
+  // Shift+clique no checkbox = intervalo; checkbox de linha selecionada = todas as selecionadas
+  function onCheckClick(e, cb) {
+    var state = cb.checked;
+    var all = Array.prototype.slice.call(document.querySelectorAll('#prevBody .chk'));
+    var targets = [];
+    if (e.shiftKey && lastCheck && all.indexOf(lastCheck) >= 0) {
+      var a = all.indexOf(lastCheck), b = all.indexOf(cb);
+      targets = all.slice(Math.min(a, b), Math.max(a, b) + 1);
+    } else if (cb.closest('tr').classList.contains('row-selected')) {
+      targets = Array.prototype.slice.call(document.querySelectorAll('#prevBody tr.row-selected .chk'));
+    }
+    targets.forEach(function(x) { x.checked = state; });
+    lastCheck = cb;
+  }
+
+  function updateApplyLabel() {
+    var n = document.querySelectorAll('#prevBody tr.row-selected').length;
+    $('btnApply').textContent = n ? 'Aplicar aos ' + n + ' selecionado(s)' : 'Aplicar aos marcados';
+  }
+
+  function applyTemplates() {
+    var sel = rows().filter(function(r) { return r.classList.contains('row-selected'); });
+    var target = sel.length ? sel : rows().filter(function(r) { return r.querySelector('.chk').checked; });
+    var sep = $('listSep').value;
+    target.forEach(function(tr) {
+      var i = rows().indexOf(tr);
+      var b = blocks.filter(function(x) { return x.div === tr.dataset.div; })[0];
+      if (!b) return;
+      var v = { div: b.div, units: b.units, items: b.items, n: i + 1 };
+      if ($('tplRequest').value) tr.querySelector('.req').value = applyTpl($('tplRequest').value, v, sep);
+      if ($('tplSuffix').value) tr.querySelector('.suf').value = applyTpl($('tplSuffix').value, v, sep);
+      tr.querySelector('.kojo').textContent = fullKojo(tr.querySelector('.suf').value);
+      remember(tr);
+    });
+    setStatus('Modelo aplicado a ' + target.length + ' linha(s).', 'ok');
+    autosave();
+  }
+
+  function generate() {
+    var picks = rows().filter(function(tr) { return tr.querySelector('.chk').checked; }).map(function(tr) {
+      return { div: tr.dataset.div, request: tr.querySelector('.req').value, suffix: tr.querySelector('.suf').value };
+    });
+    if (!picks.length) { setStatus('⚠️ Marque ao menos uma divisão.', 'err'); return; }
+    var c = collect();
+    if (c.outputMode === 'one' && !c.batchSheetName.trim()) { setStatus('⚠️ Dê um nome para a aba do lote.', 'err'); $('batchSheetName').focus(); return; }
+    $('btnGenerate').disabled = true;
+    setStatus('Gerando ' + picks.length + ' request(s)…');
+    runGS('generateRequestAdv', c, picks).then(function(r) {
+      $('btnGenerate').disabled = false;
+      if (!r.success) { setStatus('⚠️ ' + r.message, 'err'); return; }
+      var msg = '✅ ' + r.blocks + ' request(s) em ' + r.sheets.length + ' aba(s): ' + r.sheets.join(', ');
+      if (r.missing && r.missing.length) msg += '  (sem itens agora: ' + r.missing.join(', ') + ')';
+      setStatus(msg, 'ok');
+    }).catch(function(e) { $('btnGenerate').disabled = false; setStatus('⚠️ ' + (e.message || e), 'err'); });
+  }
+
+  // ---------------- init ----------------
+  function init() {
+    setStatus('Carregando…');
+    runGS('getRequestAdvInit').then(function(d) {
+      cfg = d.config;
+      fill('sourceSheet', d.allSheets, cfg.sourceSheet);
+      fill('unitsSheet', d.allSheets, cfg.unitsSheet);
+      ['filterText', 'project', 'engineer', 'version', 'requisitionNum', 'needBy', 'tplRequest', 'tplSuffix', 'batchSheetName'].forEach(function(k) {
+        $(k).value = cfg[k] || '';
+      });
+      $('listSep').value = cfg.listSep === undefined ? '-' : cfg.listSep;
+      var mode = document.querySelector('input[name=outputMode][value="' + (cfg.outputMode || 'one') + '"]');
+      if (mode) mode.checked = true;
+
+      var codes = KojoSegments.hasAny(d.sharedKojo) ? d.sharedKojo : (cfg.kojoSegments || {});
+      kojoUi = KojoSegments.mount({
+        container: $('kojoSegments'), preview: $('kojoPreview'), tables: d.kojoSegments, codes: codes,
+        previewSuffix: '<sufixo>',
+        onChange: function() {
+          rows().forEach(function(tr) { tr.querySelector('.kojo').textContent = fullKojo(tr.querySelector('.suf').value); });
+          autosave();
+        }
+      });
+      return loadSource(true);
+    }).then(function() {
+      return loadUnits(true);
+    }).then(function() {
+      loading = false;
+      var c = collect();
+      if (c.sourceSheet && c.unitsSheet && c.splitCol) return preview();
+      setStatus('Configure à esquerda e clique em Atualizar prévia.');
+    }).catch(function(e) { loading = false; setStatus('⚠️ ' + (e.message || e), 'err'); });
+  }
+
+  // ---------------- eventos ----------------
+  $('sourceSheet').addEventListener('change', function() { loadSource(false).then(function() { return loadUnits(true); }).then(autosave); });
+  $('unitsSheet').addEventListener('change', function() { loadUnits(false).then(autosave); });
+  ['linkSrc0', 'linkSrc1'].forEach(function(id) { $(id).addEventListener('change', function() { loadUnits(true).then(autosave); }); });
+  $('splitCol').addEventListener('change', function() { renderTokens(); edits = {}; autosave(); });
+  $('filterCol').addEventListener('change', function() { loadFilterValues(false).then(autosave); });
+  ['colDesc', 'colUpc', 'colUom', 'colQty', 'unitsId', 'linkUnits0', 'linkUnits1'].forEach(function(id) { $(id).addEventListener('change', autosave); });
+  ['filterText', 'project', 'engineer', 'version', 'requisitionNum', 'needBy', 'batchSheetName', 'listSep'].forEach(function(id) { $(id).addEventListener('input', autosave); });
+  ['tplRequest', 'tplSuffix'].forEach(function(id) {
+    $(id).addEventListener('focus', function() { lastTplInput = id; });
+    $(id).addEventListener('input', autosave);
+  });
+  document.querySelectorAll('input[name=outputMode]').forEach(function(r) { r.addEventListener('change', autosave); });
+  $('checkAll').addEventListener('change', function() {
+    var on = this.checked;
+    document.querySelectorAll('#prevBody .chk').forEach(function(c) { c.checked = on; });
+  });
+  // Atualizar mantém o que foi editado à mão (por divisão); "Aplicar" refaz pelo modelo
+  $('btnPreview').addEventListener('click', preview);
+  $('btnApply').addEventListener('click', applyTemplates);
+  $('btnGenerate').addEventListener('click', generate);
+  init();
+</script>
+</body>
+</html>

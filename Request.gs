@@ -354,7 +354,18 @@ function _req_resetSheet(sheet) {
  * @param {Array<Array>} tableValues - cabeçalho + linhas, para medir as larguras
  */
 function _req_formatSheet(sheet, dataRowCount, tableValues) {
-  const colHeaderRow = REQUEST_CONFIG.COL_HEADER_ROW;
+  _req_paintTable(sheet, REQUEST_CONFIG.COL_HEADER_ROW, dataRowCount);
+  sheet.getRange(1, 1, REQUEST_CONFIG.HEADER_ROWS, 1).setWrap(true);
+  sheet.getRange(1, 5, 1, 2).setWrap(true);
+  _req_fitWidths(sheet, tableValues);
+}
+
+/**
+ * Tabela de itens a partir da linha do cabeçalho de colunas: cabeçalho cinza, zebra,
+ * QTYs centralizadas, DESC e rótulos com quebra de linha. Também usada pelo Request
+ * Avançado, um bloco por vez.
+ */
+function _req_paintTable(sheet, colHeaderRow, dataRowCount) {
   const nRows = dataRowCount + 1;
   const bgs = [];
   for (let i = 0; i < nRows; i++) {
@@ -366,12 +377,16 @@ function _req_formatSheet(sheet, dataRowCount, tableValues) {
   const last = colHeaderRow + dataRowCount;
   sheet.getRangeList([`A${colHeaderRow}:A${last}`, `E${colHeaderRow}:F${last}`]).setHorizontalAlignment('center');
   if (dataRowCount > 0) sheet.getRange(colHeaderRow + 1, 3, dataRowCount, 1).setWrap(true);
-
   // Rótulos longos quebram linha em vez de alargar a coluna: a DESC é sempre a maior
   sheet.getRange(colHeaderRow, 1, 1, 6).setWrap(true);
-  sheet.getRange(1, 1, REQUEST_CONFIG.HEADER_ROWS, 1).setWrap(true);
-  sheet.getRange(1, 5, 1, 2).setWrap(true);
+}
 
+/**
+ * Larguras: A, B, D, E, F pelo conteúdo, com teto; a DESC (C) fica com o resto da A4 e
+ * é sempre a coluna mais larga.
+ * @param {Array<Array>} tableValues - cabeçalho + linhas (de todos os blocos)
+ */
+function _req_fitWidths(sheet, tableValues) {
   // Outras colunas pelo conteúdo da tabela, com teto. A DESC (C) fica com o resto da A4.
   const CAP = { 1: 120, 2: 70, 4: 120, 5: 80, 6: 80 };   // A, B (UOM), D (UPC), E (QTY), F (ROUND UP)
   const PX_PER_CHAR = 7.5, PAD = 16, MIN = 50;
